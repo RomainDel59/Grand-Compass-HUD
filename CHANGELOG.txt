@@ -1,3 +1,41 @@
+CHUD (unreleased)
+
+Path Guidance. CHUD now has its own walking map of Eastern Kingdoms and Kalimdor, with no other addon needed. The Next Node pointer is the node with the shortest walk instead of the nearest in a straight line. The Next Node, the tracked quest and your map waypoint aim the compass along the walking route, so the bar points around cliffs, water and buildings, and their distance shows the walking yards left. Routes cross zones on a continent; other continents keep the straight-line pointer. The compass aims at the next corner of the route, which is replanned only when you leave it. Path Guidance is experimental and off by default: turn it on in the Experiments panel (the Experiments button at the bottom of the right-click marker menu), where Path On Minimap draws the route on the minimap and Path tuning opens the tuning window. The code is derived from ShortestPathForever (GPL-3.0-or-later); see NOTICE.md and docs/PATHING_PORT.md. A hidden /chud navtest command plans three real routes from where you stand and puts a fake quest marker on the bar for 90 seconds, to check the guidance in game. New folder: Nav (about 30 MB, so the addon is larger and loads a little slower).
+
+Experiments. The Tests button is now Experiments. It also holds Path Guidance, Path On Minimap, Path tuning and the Screen Marker, which are off by default. The Settings button and page are named Theme Settings.
+
+Defaults. Marker icons keep the game's own colors instead of the theme tint, and party icons take their class color (Party Class Colors, now in the marker menu under Icon Style). Saves from earlier builds are moved to these once, and Path Guidance and Path On Minimap are switched off once; both stay as you set them afterwards.
+
+License. CHUD is now released under GPL-3.0-or-later, up from MIT, so it can include GPL-licensed data from other addons and work without them. Versions up to 1.0.1 stay under MIT. NOTICE.md lists everything included from outside.
+
+Distance counter. The yard counter under the Next Node pointer, the pointer text and party icons now count every yard instead of steps of 5. Other icons keep 5-yard steps.
+
+Faster Node Not Here. The wait before a missing node is reported is halved, from 1 second to half a second after you get within 9 yards (the check radius was 12).
+
+Next Node arrow. The Next Node pointer on the bar is now a faceted CHUD arrow with a drop shadow, about half the size of the old pin, instead of the game's map pin, so it is not confused with a map marker. It takes the icon color like the other icons; with Original Icon Colors on it is a copper-gold coin color instead. While the Screen Marker is on, the bar icon goes back to the game's pin, since the Screen Marker draws that same pin. New files (icon_next, iconb_next).
+
+Switch Message checkbox. "Switching to nearer node" can be turned off with the Switch Message checkbox next to Only Next Node.
+
+Bold icon style. A second look for the CHUD icon set, in the Tests panel: bold silhouettes with a dark outline, top-left shading and no ring, filling the whole icon so shapes stay readable at small sizes. Quest objectives follow Questie's art: a sword for kills, a sack for loot, a gear for objects, a magnifier for events and a speech bubble for talk. Party roles are a shield, a plus and a lightning bolt. The files (media\iconb_*.tga) are new, so the game needs a full restart to load them.
+
+Longer marker ranges. Max Distance now defaults to 800 yards (was 500) and Questie Max Distance to 1200 (was 600). The Max Distance, Questie Max Distance, Objective Fade Distance and Giver Fade Distance sliders all go up to 2200. A range still at the old default is moved to the new one once; a range you set yourself is kept.
+
+Tracked quest duplicate. A Questie icon of the tracked quest within 40 yards of its waypoint is no longer drawn next to the tracked-quest icon; icons farther away still show.
+
+Toast flicker. The Node Reached and Switching to nearer node messages no longer flicker while fading out.
+
+Wider bar. The default bar width is 30 px larger (550), giving icons finer placement on every theme. Saved widths from earlier versions are widened by 30 once. Bar Width in the settings still changes it, and themes do not store width.
+
+Icon layering. Icons on the bar are layered by importance: quest icons (objectives, turn-ins and givers) on top, then the Next Node, the corpse and tracked quest, party members, rares and treasures, and gathering nodes at the bottom. Within a group the nearer icon is above the farther one.
+
+Party icons. Party members are always shown and get smaller the farther away they are (55 percent at 300 yards and beyond). They take their class color.
+
+Experiments panel (formerly Tests). The Experiments button at the bottom of the right-click marker menu opens switches for features still being worked on (Path Guidance, Screen Marker, layering, party shrink, CHUD icon set, new node effect, node match printing) and a crowded demo bar for judging overlap. Each can be turned off.
+
+CHUD icon set (optional, in Tests). New 128 px icons for quest givers, turn-ins, quest items, kill objectives, party members (neutral, tank, healer, damage), herbs, ore, chests, the tracked quest and your corpse. They are new files, so the game needs a full restart, not /reload, to load them.
+
+New node log. When you gather a herb, vein or chest that is not within 8 yards of any node CHUD already has (imported data, other addons, or your earlier gathers within 15 yards), it is saved and a short "New Herb Logged" message plays. Nodes already known stay quiet. The effect is a Tests switch.
+
 CHUD 1.0.1
 
 RareScanner loading warning. CHUD no longer lists a file from RareScanner in its own load list, which made the game print "Error loading RareScanner/Tables/NpcInfoTables.lua" for anyone without RareScanner. Rare NPC spawn points and patrol paths are now built into CHUD in a single data file (RareData.lua), merged from the RareScanner and Questie databases with permission. No other addon is needed for rare markers. CHUD records your rare kills itself and hides those rares for 30 minutes. RareScanner is not needed; its kill records are honored too when it is installed.
@@ -5,6 +43,14 @@ RareScanner loading warning. CHUD no longer lists a file from RareScanner in its
 Taint. CHUD no longer asks the game to rebuild its status bars when the default XP bar is shown again. Calling that from an addon taints the game's code and can block protected actions such as entering Edit Mode.
 
 XP edge wave. The bright line at the end of the XP fill now ripples like the surface of a liquid. It has an XP Edge Wave checkbox in the Experience Bar settings, and /chud xpwave still toggles it. The wave is saved with themes, and every built-in theme has it on.
+
+Switching to nearer node. When the pointer moves off a node you had not reached because a nearer one turned up, the same short message that shows Node Reached says "Switching to nearer node" (at most every 3 seconds).
+
+Next Node follows the nearest node. The pointer used to stay on its node until another was 1.5 times closer, and it only re-checked every few seconds, so a node 125 yards away could stay selected while one 80 yards away was available. It now stays only while it is within 15 percent plus 10 yards of the nearest node, and it re-picks as soon as the nearest is further ahead than that.
+
+Node Reached needs the node in view. The Node Reached message now shows only when the game has targeted the object in front of you. Before, it also showed whenever you came within 7 yards, even when you were facing away or nothing was there, and then Node Not Here never played. Now, after one second within 12 yards without a match, Node Not Here plays if you are facing the spot, and the node is cleared quietly if you are not.
+
+Highlighted node first. While the game highlights a herb, ore vein or chest in front of you, the Next Node stays on the node you are standing at until you loot it or walk off, and Node Not Here is not reported for any other node. Before, the pointer moved on the moment the highlight appeared.
 
 Icon Update Rate. The default is now 24 updates per second (was 12), for smoother icons while you move. Saved settings keep whatever value they have.
 

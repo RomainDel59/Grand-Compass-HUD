@@ -168,6 +168,7 @@ local function Slider(parent, text, x, y, width, minv, maxv, step, get, set, fmt
 end
 
 -- Value formatters for sliders: a whole number, pixels and a percent.
+ns.UI.Slider = Slider
 local function Plain(v) return format("%d", v) end
 local function Px(v) return format("%.1f px", v) end
 local function Pct(v) return format("%d%%", v * 100 + 0.5) end
@@ -533,14 +534,20 @@ local function BuildMarkerMenu()
     end)
     w:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end
-  local function opt(key) return function() return ns.db[key] end, function(v) ns.db[key] = v; ns.MarkersChanged() end end
+  local function opt(key)
+    return function() return ns.db[key] end,
+      function(v)
+        ns.db[key] = v; ns.MarkersChanged()
+        if key == "mk_navMap" and ns.NavMinimapChanged then ns.NavMinimapChanged() end   -- show or hide the minimap path overlay
+      end
+  end
   -- The everyday switches sit in a grid at the top: key -> { column, row, short label }.
   local QUICK = {
     mk_tracked = { 14, -76, "Tracked Quest" }, mk_objectives = { 14, -99, "Objectives" }, mk_givers = { 14, -122, "Quest Givers" },
     mk_party = { 176, -76, "Party" }, mk_corpse = { 176, -99, "Corpse" },
     mk_rares = { 14, -176, "Rare NPCs" }, mk_treasures = { 176, -176, "Map Treasures" },
     mk_herbs = { 14, -232, "Herbs" }, mk_ore = { 176, -232, "Ore" }, mk_containers = { 338, -232, "Chests" },
-    mk_gnextOnly = { 176, -255, "Only Next Node" },   -- the Next Node check itself sits at the left of this row
+    mk_gnextOnly = { 176, -255, "Only Next Node" }, mk_switchToast = { 338, -255, "Switch Message" },   -- the Next Node check itself sits at the left of this row
   }
   -- When a marker kind has no data behind it, say so: the toggle's label turns orange and its tooltip explains what is missing.
   local WARN_KIND = { mk_herbs = "herb", mk_ore = "ore", mk_containers = "box", mk_rares = "rare" }
@@ -613,7 +620,6 @@ local function BuildMarkerMenu()
   Header(f, "Rares & Treasures", 14, -150, 472)
   Header(f, "Gathering", 14, -206, 472)
   Header(f, "Highlight Node", 14, -350, 472)
-  Header(f, "Screen Marker (beta)", 14, -424, 472)
   C("Tracked Quest / Waypoint", "mk_tracked", -86,
     "Points to the quest you are tracking (click a quest in the tracker or quest log to track it) or the map waypoint you are tracking. It shows whenever the game provides a position for it, and sticks to the edge of the bar when it is off to the side, so you know which way to turn. Not available in dungeons.")
   local objB = C("Quest Objectives & Turn-Ins", "mk_objectives", -109,
@@ -646,6 +652,8 @@ local function BuildMarkerMenu()
     "Chest and container positions from GatherLite (GatherMate2 has none) plus spots where you opened something with the Opening cast. The nearest 8 show on the bar and grow as you get closer. A chest you have opened comes back after 20 minutes. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
   C("Only Show Next Node", "mk_gnextOnly", -429,
     "Hides every herb, ore and chest icon except the large Next Node pointer, for a cleaner bar. It does nothing while Next Node is off. The pointer still moves on to the next closest node once you reach or skip one.")
+  C("Switch Message", "mk_switchToast", -452,
+    "Shows \"Switching to nearer node\" beside the bar when the Next Node pointer moves off a node you had not reached because a nearer one turned up (at most every 3 seconds). It does nothing while Next Node is off.")
   Section("Questie", -50)
   local qs = Label(adv, "", 14, -76, "GameFontHighlightSmall")
   refreshers[#refreshers + 1] = function()
@@ -656,7 +664,7 @@ local function BuildMarkerMenu()
     "When Questie is installed, quest objectives, turn-ins and quest givers come from Questie's map icons instead of the game's. Turned on automatically once Questie is detected. Untick it to go back to the game's own quest markers. Quest Objectives and Quest Givers above still decide which kinds show.")
   local focusOnly = C("Focused Quest Only", "mk_qFocusOnly", -117,
     "Shows Questie icons only for the quest you have focused (click a quest icon on the bar, or focus it in Questie's tracker or the quest log). Every other quest icon is hidden.")
-  local qr = Slider(adv, "Questie Max Distance", 14, -150, 130, 20, 1000, 10,
+  local qr = Slider(adv, "Questie Max Distance", 14, -150, 130, 20, 2200, 20,
     function() return ns.db.mk_qRange end, function(v) ns.db.mk_qRange = v; ns.MarkersChanged() end,
     function(v) return format("%d yd", v) end, true)
   Tip(qr, "Questie Max Distance", "Questie icons farther away than this are hidden. Questie draws one icon per spawn, so only the nearest icon of each quest is shown. The focused quest's marker ignores this and always shows.")
@@ -669,11 +677,11 @@ local function BuildMarkerMenu()
     objB.Dim(QuestieHides("objective") ~= nil and QuestieHides("turnin") ~= nil)
     giverB.Dim(QuestieHides("giver") ~= nil)
   end
-  local orng = Slider(adv, "Objective Fade Distance", 14, -198, 130, 20, 500, 10,
+  local orng = Slider(adv, "Objective Fade Distance", 14, -198, 130, 20, 2200, 20,
     function() return ns.db.mk_objRange end, function(v) ns.db.mk_objRange = v; ns.MarkersStyle() end,
     function(v) return format("%d yd", v) end, true)
   Tip(orng, "Objective Fade Distance", "Quest objective icons get smaller and more transparent the farther away they are. This is the distance at which they are smallest and faintest. Lower it to fade them sooner; raise it to keep them strong for longer. The focused quest's large marker never fades.")
-  local gr = Slider(adv, "Giver Fade Distance", 14, -246, 130, 20, 500, 10,
+  local gr = Slider(adv, "Giver Fade Distance", 14, -246, 130, 20, 2200, 20,
     function() return ns.db.mk_giverRange end, function(v) ns.db.mk_giverRange = v; ns.MarkersStyle() end,
     function(v) return format("%d yd", v) end, true)
   local gs = Slider(adv, "Next Node Size", 14, -474, 130, 1, 2.5, 0.1,
@@ -690,11 +698,11 @@ local function BuildMarkerMenu()
   end
   advBtn = Button(f, "Advanced", 232, -8, 92, function() SetAdvanced(not (ns.db.mk_advanced == true)) end)
   Tip(advBtn, "Advanced", "Shows or hides the second panel beside this menu: Questie, display, icon style, party, fading and the option to delete CHUD's imported gathering data. Most players only need this menu.")
-  Tip(Button(f, "Settings", 330, -8, 78, function()
+  Tip(Button(f, "Theme Settings", 330, -8, 100, function()
     f:Hide()
     if ns.categoryID then Settings.OpenToCategory(ns.categoryID) end
-  end), "Open Settings", "Closes this menu and opens CHUD's main settings page: size, fonts, colors, themes and the experience bar.")
-  Tip(Button(f, "Close", 412, -8, 74, function() f:Hide() end), "Close", "Closes this menu. Esc or a click outside it works too.")
+  end), "Theme Settings", "Closes this menu and opens CHUD's main settings page: size, fonts, colors, themes and the experience bar.")
+  Tip(Button(f, "Close", 434, -8, 52, function() f:Hide() end), "Close", "Closes this menu. Esc or a click outside it works too.")
 
   -- Right column: display options and icon style. Style settings are saved with themes.
   local X = 262    -- right column of the options panel (icon style)
@@ -721,7 +729,7 @@ local function BuildMarkerMenu()
     "Center", "Moves the bar to the horizontal middle of the screen and keeps its height.")
   Tip(Button(adv, "Reset Position", DX + 116, -388, 108, function() ns.ResetPosition() end),
     "Reset Position", "Puts the bar back at its default spot. Nothing else is changed.")
-  local rg = Slider(adv, "Max Distance", DX, -424, 130, 100, 1500, 50,
+  local rg = Slider(adv, "Max Distance", DX, -424, 130, 100, 2200, 50,
     function() return ns.db.mk_range end, function(v) ns.db.mk_range = v; ns.MarkersChanged() end,
     function(v) return format("%d yd", v) end, true)
   Tip(rg, "Max Distance", "Markers farther away than this are hidden. The tracked quest or waypoint marker ignores this and always shows. Questie icons use their own Questie Max Distance.")
@@ -744,6 +752,8 @@ local function BuildMarkerMenu()
     "Icons shrink the farther away they are, down to 60% of Icon Size at the edge of their range. Herb, ore and chest nodes and quest icons size themselves by their own distance rules instead. The focused quest's icon is always the largest, and no icon makes the bar taller.")
   StyleCheck("Icons Outside Bar", "mk_outside", -331,
     "Puts the marker icons just outside the bar instead of inside its edge. They go below the bar when it is in the upper half of the screen and above it when it is in the lower half, so they never leave the screen.")
+  StyleCheck("Party Class Colors", "t_partyColor", -514,
+    "Party icons take their class color, so each member is easy to tell apart. It works with the game's own icon colors and with a tint. The minimap shows party members as colored dots; this uses the class color for the same purpose.")
   local rate = Slider(adv, "Icon Update Rate", X, -384, 130, 4, 60, 2,
     function() return ns.db.mk_rate end, function(v) ns.db.mk_rate = v end,
     function(v) return format("%d /s", v) end, true)
@@ -826,18 +836,14 @@ local function BuildMarkerMenu()
   local nextChk = Check(f, "Next Node", 14, -255, function() return ns.db.mk_gnext ~= false end,
     function(v) ns.db.mk_gnext = v; ns.MarkersChanged() end)
   nextChk:SetHitRectInsets(0, -110, 0, 0)
-  Tip(nextChk, "Next Node Pointer", "Draws the nearest herb, ore or chest you have not visited as a large pointer; the other nearby nodes stay on the bar as smaller icons. Once you have been within 12 yards of the pointer for half a second, or the game confirms the object, it counts as visited and the pointer moves on. Visited and skipped nodes come back after 10 minutes (chests 20). Right-click a node to skip it. When the pointer is off the bar it stays pinned to the bar's edge, pointing the way. The Pointer button below limits it to one kind.")
-  local worldChk = Check(f, "Screen Marker", 14, -450, function() return ns.db.mk_world == true end,
-    function(v) ns.db.mk_world = v; ns.MarkersChanged(); if ns.Redraw then ns.Redraw() end end)
-  worldChk:SetHitRectInsets(0, -110, 0, 0)
-  Tip(worldChk, "Screen Marker", "Experimental, off by default. Draws a beam, a ground ring and a pin on your screen where the game puts its waypoint pin for the Next Node. That position comes from the game and can sit off on slopes, so treat it as approximate. It sets the game's map waypoint to the Next Node, which replaces any waypoint you set yourself while this is on, and the game's own pin shows too. It sits behind all other UI.")
+  Tip(nextChk, "Next Node Pointer", "Draws the nearest herb, ore or chest you have not visited as a large pointer; the other nearby nodes stay on the bar as smaller icons. Once the game confirms the object in front of you it counts as visited and the pointer moves on; if you stay within 9 yards for half a second without it, the node is settled (Node Not Here when you face an empty spot). Visited and skipped nodes come back after 10 minutes (chests 20). Right-click a node to skip it. When the pointer is off the bar it stays pinned to the bar's edge, pointing the way. The Pointer button below limits it to one kind.")
   local hlChk = Check(f, "Highlight Node", 14, -376, function() return ns.db.mk_hl ~= false end,
     function(v)
       ns.db.mk_hl = v; if ns.HighlightChanged then ns.HighlightChanged() end
       if v then ns.HighlightWarn() end
     end)
   hlChk:SetHitRectInsets(0, -110, 0, 0)
-  Tip(hlChk, "Highlight Node", "When you get within about 15 yards, lights up the real herb, ore vein or chest with brackets and a ring, using the game's own interact targeting. Once you have been within 12 yards of the Next Node for half a second it counts as visited and the pointer moves on; if you are facing the spot and nothing is there, a Node Not Here effect plays. It needs a few of the game's targeting settings (the same ones Lueur uses): CHUD changes only the ones that differ, and gives them back when you turn this off or log out. If Lueur is also drawing a highlight you will see both; turn one off. |cffffb347Side effect: the game's soft interact targeting also puts a nameplate on nearby NPCs you can interact with while this is on. Turn this off to stop that; your own settings are put back.|r")
+  Tip(hlChk, "Highlight Node", "When you get within about 15 yards, lights up the real herb, ore vein or chest with brackets and a ring, using the game's own interact targeting. Once the game confirms the object in front of you, the Next Node counts as visited and the pointer moves on. If you stay within 9 yards for half a second without it and you are facing the spot, a Node Not Here effect plays. It needs a few of the game's targeting settings (the same ones Lueur uses): CHUD changes only the ones that differ, and gives them back when you turn this off or log out. If Lueur is also drawing a highlight you will see both; turn one off. |cffffb347Side effect: the game's soft interact targeting also puts a nameplate on nearby NPCs you can interact with while this is on. Turn this off to stop that; your own settings are put back.|r")
   local KIND_CYCLE = { { nil, "Pointer: Any Node" }, { "herb", "Pointer: Herbs Only" }, { "ore", "Pointer: Ore Only" }, { "box", "Pointer: Chests Only" } }
   local kindBtn = Button(f, "", 14, -283, 238, function()
     local cur = 1
@@ -850,8 +856,6 @@ local function BuildMarkerMenu()
   hint:SetWidth(472); hint:SetJustifyH("LEFT"); hint:SetWordWrap(true); hint:SetTextColor(0.65, 0.65, 0.65)
   local hlHint = Label(f, "Lights up the real herb, ore or chest when you arrive. The game also shows nameplates on nearby NPCs while this is on.", 14, -398, "GameFontHighlightSmall")
   hlHint:SetWidth(472); hlHint:SetJustifyH("LEFT"); hlHint:SetWordWrap(true); hlHint:SetTextColor(1, 0.7, 0.3)
-  local worldHint = Label(f, "Experimental. Draws a beam and a pin on the screen at the Next Node. Placement is approximate until terrain data is available.", 14, -474, "GameFontHighlightSmall")
-  worldHint:SetWidth(472); worldHint:SetJustifyH("LEFT"); worldHint:SetWordWrap(true); worldHint:SetTextColor(0.65, 0.65, 0.65)
   refreshers[#refreshers + 1] = function()
     local s = ns.GatherSources()
     local function Row(i, text, state, good)
@@ -885,6 +889,68 @@ local function BuildMarkerMenu()
     kindBtn:SetText(label)
   end
 
+  -- Experiments panel: features that are new or still being tuned, off by default or easy to turn off. A panel of its own to the
+  -- right of the menu, opened by the Experiments button at the bottom left. Everything on it is saved like any other setting.
+  do
+    local tp = CreateFrame("Frame", nil, f)
+    tp:SetPoint("TOPLEFT", f, "TOPRIGHT", 6, 0); tp:SetSize(330, 500); tp:Hide()
+    tp:EnableMouse(true)
+    local tb = tp:CreateTexture(nil, "BACKGROUND", nil, -1)
+    tb:SetPoint("TOPLEFT", -1, 1); tb:SetPoint("BOTTOMRIGHT", 1, -1); tb:SetColorTexture(unpack(BORDER))
+    local tg = tp:CreateTexture(nil, "BACKGROUND"); tg:SetAllPoints(); tg:SetColorTexture(0.06, 0.06, 0.07, 0.97)
+    local tt = tp:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); tt:SetPoint("TOPLEFT", 14, -12); tt:SetText("EXPERIMENTS")
+    local tr = tp:CreateTexture(nil, "ARTWORK"); tr:SetPoint("TOPLEFT", 14, -36); tr:SetSize(302, 1); tr:SetColorTexture(unpack(RULE))
+    local note = tp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    note:SetPoint("TOPLEFT", 14, -44); note:SetWidth(302); note:SetJustifyH("LEFT"); note:SetWordWrap(true)
+    note:SetText("Work in progress. These can misbehave; turn any of them off and your choice is saved.")
+    local function T(text, key, y, tip, redraw)
+      local b = Check(tp, text, 14, y, function() return ns.db[key] == true or (ns.db[key] ~= false and ns.defaults[key] == true) end,
+        function(v) ns.db[key] = v; if redraw then ns.MarkersStyle() end end)
+      b:SetHitRectInsets(0, -270, 0, 0)
+      HoverTip(b, text, tip, "ANCHOR_RIGHT")
+      return b
+    end
+    T("Layer icons by importance", "t_layer", -76, "Quest icons (objectives, turn-ins and givers) are drawn on top, then the Next Node, the corpse and tracked quest, party members, rares and treasures, and gathering nodes at the bottom. Within a group the nearer icon is above the farther one.", true)
+    T("Party icons shrink with distance", "t_partyScale", -102, "Party members are shown at any distance, and get smaller the farther away they are: full size up close, 55% at 300 yards and beyond.", true)
+    T("CHUD icon set", "t_icons", -128, "Uses CHUD's own high-resolution icons for quest givers, turn-ins, objectives, party members, herbs, ore, chests, the tracked quest and your corpse, instead of the game's mixed icons. They take their color from the icon color setting, or from fixed colors when Original Icon Colors is on.", true)
+    T("Bold icon style (with CHUD icon set)", "t_iconsB", -154, "A second look for the CHUD icon set: plain bold silhouettes with a dark outline and no ring, filling the whole icon, so each shape stays readable when the icon is small. Needs the CHUD icon set on.", true)
+    T("New node effect", "t_nodeFx", -180, "A short effect and a sound when you gather a herb, vein or chest that CHUD had no record of nearby, and the node is saved.")
+    T("Print node match distance", "t_nodeStats", -206, "Each time you gather, prints in chat how far the nearest node CHUD already knew was, and whether it counted as known or new. Used to tune the match distance; turn it off afterwards.")
+    -- Path guidance: the walking-route system. Experimental and off by default: routes can still point the wrong way in places.
+    local ph = tp:CreateFontString(nil, "OVERLAY", "GameFontNormal"); ph:SetPoint("TOPLEFT", 14, -244); ph:SetText("Path guidance (experimental)")
+    local pr = tp:CreateTexture(nil, "ARTWORK"); pr:SetPoint("TOPLEFT", 14, -262); pr:SetSize(302, 1); pr:SetColorTexture(unpack(RULE))
+    local pg = Check(tp, "Path Guidance", 14, -274, function() return ns.db.mk_nav == true end,
+      function(v) ns.db.mk_nav = v; ns.MarkersChanged(); if ns.NavMinimapChanged then ns.NavMinimapChanged() end end)
+    pg:SetHitRectInsets(0, -270, 0, 0)
+    HoverTip(pg, "Path Guidance (experimental)", "Uses CHUD's built-in walking map to find the way on foot. The Next Node pointer becomes the node with the shortest walk (not the closest in a straight line), and the Next Node, the tracked quest and your map waypoint aim the compass at the next stretch of the walking route. Their distance shows the walking yards left. Routes are worked out in the background and only on the continent you are standing on; until one is ready, markers point straight at the goal. It is still being tuned: on steep ground or around buildings a route can point the wrong way. Untick it for straight-line pointing.", "ANCHOR_RIGHT")
+    local pm = Check(tp, "Path on minimap and world map", 14, -300, function() return ns.db.mk_navMap == true end,
+      function(v) ns.db.mk_navMap = v; ns.MarkersChanged(); if ns.NavMinimapChanged then ns.NavMinimapChanged() end end)
+    pm:SetHitRectInsets(0, -270, 0, 0)
+    HoverTip(pm, "Path on minimap and world map (experimental)", "Draws the walking route on your minimap and the world map: the focused quest's route, or the Next Node's while no quest is focused, as gold dashes with a gold dot at the end. After you die, only the line to your corpse is drawn, in red. It does nothing while Path Guidance is off.", "ANCHOR_RIGHT")
+    local tuneBtn = Button(tp, "Path tuning...", 14, -332, 150, function() if ns.NavTune then ns.NavTune() end end)
+    HoverTip(tuneBtn, "Path tuning", "Opens the window with every number that shapes how the compass follows a walking route (aim ahead, smoothing, route shape, replanning), plus Replan now and Reset all.", "ANCHOR_RIGHT")
+    local worldChk = Check(tp, "Screen Marker (beta)", 14, -366, function() return ns.db.mk_world == true end,
+      function(v) ns.db.mk_world = v; ns.MarkersChanged(); if ns.Redraw then ns.Redraw() end end)
+    worldChk:SetHitRectInsets(0, -270, 0, 0)
+    HoverTip(worldChk, "Screen Marker (beta)", "Experimental, off by default. Draws a beam, a ground ring and a pin on your screen where the game puts its waypoint pin for the Next Node. That position comes from the game and can sit off on slopes, so treat it as approximate. It sets the game's map waypoint to the Next Node, which replaces any waypoint you set yourself while this is on, and the game's own pin shows too. It sits behind all other UI. It does nothing while Next Node is off.", "ANCHOR_RIGHT")
+    local demoBtn
+    local demoOn = false
+    demoBtn = Button(tp, "Show crowded demo bar", 14, -404, 200, function()
+      demoOn = not demoOn
+      if ns.SetDemoMarkers then ns.SetDemoMarkers(demoOn, true) end
+      demoBtn:SetText(demoOn and "Hide crowded demo bar" or "Show crowded demo bar")
+    end)
+    HoverTip(demoBtn, "Crowded demo bar", "Fills the bar with fifteen fake icons clustered in front of you (Next Node, four party members, quests, nodes, rare, corpse) so you can judge overlap and the icon set while toggling the options above. Nothing real is changed.", "ANCHOR_RIGHT")
+    local wide = tp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    wide:SetPoint("TOPLEFT", 14, -442); wide:SetWidth(302); wide:SetJustifyH("LEFT"); wide:SetWordWrap(true)
+    wide:SetText("The bar is 30 px wider than before, for finer icon placement. Bar Width in the CHUD settings changes it.")
+    tp:SetScript("OnHide", function() if demoOn then demoOn = false; if ns.SetDemoMarkers then ns.SetDemoMarkers(false, true) end; demoBtn:SetText("Show crowded demo bar") end end)
+    local tbtn
+    tbtn = Button(f, "Experiments", 14, -636, 110, function() tp:SetShown(not tp:IsShown()); tbtn:SetText(tp:IsShown() and "Experiments <" or "Experiments") end)
+    HoverTip(tbtn, "Experiments", "Opens a panel of features that are still being worked on: Path Guidance (walking routes) with its minimap path and tuning window, the Screen Marker, icon layering, party scaling, CHUD's icon set, the new node effect, and a crowded demo bar for judging overlap. Path Guidance is off by default.", "ANCHOR_RIGHT")
+    f:HookScript("OnHide", function() tp:Hide(); tbtn:SetText("Experiments") end)
+  end
+
   -- The advanced panel is hidden until the player asks for it; the choice is remembered.
   SetAdvanced(ns.db.mk_advanced == true)
   return f
@@ -915,7 +981,7 @@ function ns.BuildSettings()
   local db = ns.db
   local function bind(key) return function() return db[key] end, function(v) db[key] = v; ns.Apply() end end
 
-  Label(panel, "CHUD Settings", 16, -14, "GameFontNormalHuge")
+  Label(panel, "Theme Settings", 16, -14, "GameFontNormalHuge")
   local cmds = Label(panel, "/chud [unlock | lock | center | reset | install]",
     16, -44, "GameFontHighlightSmall")
   cmds:SetWidth(210); cmds:SetJustifyH("LEFT"); cmds:SetWordWrap(true)   -- two lines, so the Daylight checkbox beside it never overlaps

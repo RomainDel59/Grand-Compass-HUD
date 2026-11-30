@@ -2,7 +2,7 @@
 ## Title: CHUD (Compass HUD)
 ## Notes: Rotating compass bar with themes, an XP fill, and quest, rare, party and gathering markers. /chud opens settings.
 ## Author: skullfurious
-## X-License: MIT
+## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\CHUD\icon.tga
 ## Version: 1.0.1
 ## SavedVariables: CHUDDB, CHUDLog
@@ -10,6 +10,23 @@
 CHUD.lua
 Themes.lua
 RareData.lua
+Nav\Ceiling.lua
+Nav\Grid.lua
+Nav\Search.lua
+Nav\Jobs.lua
+Nav\Hazards.lua
+Nav\IdleSpawns.lua
+Nav\Heights.lua
+Nav\SpellTargets.lua
+Nav\Floor.lua
+Nav\Band.lua
+Nav\RoadCells.lua
+Nav\RoadEdges.lua
+Nav\Maps.xml
+Nav\Route.lua
+Nav\Minimap.lua
+Nav\Test.lua
+Nav\Tune.lua
 Markers.lua
 Highlight.lua
 Fade.lua

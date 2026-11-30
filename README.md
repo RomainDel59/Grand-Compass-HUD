@@ -43,4 +43,4 @@ Beta. The marker features depend on map and quest APIs that have not been fully 
 
 ## License
 
-MIT, see `LICENSE`.
+GPL-3.0-or-later, see `LICENSE`. Versions up to and including 1.0.1 were released under the MIT license and stay available under it. Third-party inputs and their terms are listed in `NOTICE.md`.

@@ -40,6 +40,8 @@ local REFRESH = 4.0     -- seconds between full re-queries (events and the Quest
 local MIN_REBUILD = 1.0 -- seconds between re-queries caused by quest-log, vignette and Questie updates, which arrive in bursts
 local RESCAN = 5        -- yards the player must move before every target is scanned again; in between, only the icons on the bar are updated
 local MAX_NODES = 500   -- recorded spots kept per kind per map
+local MATCH_R = 8        -- yards: a gather this close to a node already on file is that node (interact range 5 + data rounding 2-3)
+local lastNewFx = -999
 local DEDUPE = 15       -- yards: a new gather within this of a recorded spot is the same spot
 
 -- Which setting turns each kind on.
@@ -203,10 +205,11 @@ local function QuestWaypoint(qid, pm)
   end
 end
 
-local trackedQuest
+local TRACK_DUP = 40   -- yards: a Questie icon of the tracked quest this close to its waypoint is the same spot
+local trackedQuest, trackedT
 -- Adds the tracked quest or map waypoint as the primary marker.
 local function AddTracked(pm)
-  trackedQuest = nil
+  trackedQuest, trackedT = nil, nil
   local ST = C_SuperTrack
   if not ST then return end
   if Try(ST.IsSuperTrackingUserWaypoint) then
@@ -224,8 +227,9 @@ local function AddTracked(pm)
     local mapID, x, y = QuestWaypoint(qid, pm)
     if mapID then
       trackedQuest = qid
-      targets[#targets + 1] = { kind = "tracked", mapID = mapID, x = x, y = y, primary = true, questID = qid,
+      trackedT = { kind = "tracked", mapID = mapID, x = x, y = y, primary = true, questID = qid,
         label = Try(C_QuestLog.GetTitleForQuestID, qid) or "Tracked Quest" }
+      targets[#targets + 1] = trackedT
     end
   end
 end
@@ -279,12 +283,22 @@ local function AddQuestie(chain, focus)
         if d and not fr.hidden and onMap[fr.UiMapID] and Num(fr.x) and Num(fr.y) then
           local kind = Q.kinds[d.Icon]
           local shows = kind and On(kind)
+          -- The tracked quest already has its own marker at the game's waypoint. Questie's icon for the same quest within
+          -- TRACK_DUP yards of it is the same place drawn twice, so it is left out; icons farther away stay.
+          if shows and trackedT and qid == trackedQuest and trackedT.mapID == fr.UiMapID then
+            local w, h = Try(C_Map.GetMapWorldSize, fr.UiMapID)
+            if Num(w) and Num(h) then
+              local dx, dy = (fr.x / 100 - trackedT.x) * w, (fr.y / 100 - trackedT.y) * h
+              if dx * dx + dy * dy <= TRACK_DUP * TRACK_DUP then shows = false end
+            end
+          end
           if kind and (shows or promote) then
             local t = qcache[fr]
             if not t then t = {}; qcache[fr] = t end
             t.kind, t.baseKind, t.shows = kind, kind, shows
             t.mapID, t.x, t.y, t.questID, t.src = fr.UiMapID, fr.x / 100, fr.y / 100, qid, "questie"
             t.focus, t.primary = promote or nil, nil
+            t.qicon = d.Icon   -- Questie's objective type (1 = slay), so CHUD's own icon set can pick a kill mark or a bag
             t.file = type(Qe.usedIcons) == "table" and Qe.usedIcons[d.Icon] or nil   -- Questie's art for this objective type (bag, sword...)
             if t.gq ~= qid or t.gi ~= d.Icon then   -- the group key is a string, so build it only when it changes
               t.gq, t.gi = qid, d.Icon
@@ -674,8 +688,20 @@ local function IsVisited(key)
   return v ~= nil and GetTime() - v < (key:sub(1, 4) == "box:" and BOX_HOLD or VISIT_HOLD)
 end
 
--- The Next Node pointer: the nearest node not reached recently (of the chosen kind, or any). The current one is kept unless
--- another is clearly closer, so it does not flip between two nodes at a similar distance.
+-- Path guidance (Nav/Route.lua): the Next Node and the primary marker are chosen and aimed by walking route instead of straight line.
+local NavR = ns.NavRoute
+-- Walking costs arrived for the Next Node's candidates: pick again at the next tick (at most once a second).
+NavR.onCosts = function()
+  if GetTime() - (NavR.lastRepick or 0) > 1 then NavR.lastRepick = GetTime(); forceRebuild = true end
+end
+
+-- The Next Node pointer: the nearest node not reached recently (of the chosen kind, or any). With path guidance on, nearest means
+-- shortest walk (the nearest few by straight line are priced by the walking search in one pass); otherwise straight-line distance.
+-- The current one is kept only while it is within 15% + 10 yards of the nearest, so it does not flip between two nodes at a
+-- similar distance but never stays on a node that is clearly farther. Tick asks for a re-pick as soon as the nearest is further
+-- ahead than that.
+local KEEP_PCT, KEEP_YD = 1.15, 10
+local lastRepick, lastSwitchToast = 0, 0
 local function NextNode(pm, list, prev)
   local db = ns.db
   if db.mk_gnext == false or #list == 0 then gnextT = nil; return end
@@ -684,19 +710,63 @@ local function NextNode(pm, list, prev)
   if not (px and Num(w) and Num(h) and w > 0) then gnextT = nil; return end
   local only = db.mk_gnextKind
   if only ~= "herb" and only ~= "ore" and only ~= "box" then only = nil end
-  local best, bestD, cur, curD
+  local cur, curD
+  NavR.TopReset()
   for i = 1, #list do
     local t = list[i]
     if (not only or t.kind == only) and not IsVisited(t.key) then
       local e, n = (t.x - px) * w, (t.y - py) * h
-      local d = e * e + n * n
-      if not best or d < bestD then best, bestD = t, d end
+      local d = sqrt(e * e + n * n)
+      NavR.TopAdd(t, d)
       if prev and t.key == prev.key then cur, curD = t, d end
     end
   end
-  if not best then gnextT = nil; return end
-  -- The current node is kept unless another one is clearly nearer (1.5x the distance), so the pointer does not flip between nodes that are almost equally far.
-  if cur and curD <= bestD * 2.25 then best = cur end
+  local topT, topD, topN = NavR.topT, NavR.topD, NavR.topN
+  if topN == 0 then gnextT = nil; return end
+  local best, bestD = topT[1], topD[1]   -- nearest by straight line
+  if NavR.On() then
+    local cont, pwx, pwy = NavR.PlayerWorld(pm, px, py)
+    if cont and NavR.HasData(cont) then
+      local goals = {}
+      for i = 1, topN do
+        local gc, gx, gy = NavR.TargetWorld(topT[i])
+        if gc == cont then goals[#goals + 1] = { key = topT[i].key, x = gx, y = gy } end
+      end
+      if cur then   -- the current pointer is always priced, so the comparison below is fair
+        local gc, gx, gy = NavR.TargetWorld(cur)
+        local present = false
+        for i = 1, #goals do if goals[i].key == cur.key then present = true; break end end
+        if gc == cont and not present then goals[#goals + 1] = { key = cur.key, x = gx, y = gy } end
+      end
+      if #goals > 0 then
+        NavR.Costs(cont, goals, pwx, pwy)
+        -- Walking yards where the search has priced a node; the straight distance times a detour guess where it has not.
+        local function Eff(t, d)
+          local c = NavR.Cost(t.key)
+          if type(c) == "number" then return c end
+          if c == false then return math.huge end   -- priced and unreachable on foot
+          return d * NavR.DETOUR
+        end
+        local bestT, bestE = best, Eff(best, bestD)
+        for i = 2, topN do
+          local e = Eff(topT[i], topD[i])
+          if e < bestE then bestT, bestE = topT[i], e end
+        end
+        -- When the search priced nothing as reachable, the straight-line choice above stands.
+        if bestE ~= math.huge then
+          best, bestD = bestT, bestE
+          if cur then curD = Eff(cur, curD) end   -- compared in walking yards too
+        end
+      end
+    end
+  end
+  -- The current node is kept unless another one is clearly nearer, so the pointer does not flip between nodes that are almost equally far.
+  if cur and curD <= bestD * KEEP_PCT + KEEP_YD then best = cur end
+  -- Moving off a node that was still wanted because a nearer one turned up: say so, at most every 3 seconds.
+  if cur and best ~= cur and ns.NodeReached and db.mk_switchToast ~= false and GetTime() - lastSwitchToast > 3 then
+    lastSwitchToast = GetTime()
+    ns.NodeReached("Switching to nearer node", { 0.5, 0.8, 1 })
+  end
   gnextT = prev or { kind = "gnext", primary = true, label = "Next Node" }
   gnextT.mapID, gnextT.x, gnextT.y, gnextT.key = pm, best.x, best.y, best.key
   gnextT.nodeName = best.label or "Node"
@@ -908,6 +978,7 @@ local function AddParty(pm)
       local d = partyDrawn[unit]
       if d and d.map == pm and ns.db and ns.db.mk_partySmooth ~= false then t.x, t.y = d.x, d.y end
       local roleName = role and ROLE_NAME[role]
+      t.role, t.classFile = roleName and role or nil, classFile
       if roleName then t.atlas = ROLE_ATLAS[role]
       elseif classFile then t.atlas = "classicon-" .. classFile:lower() end
       local coords = classFile and _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[classFile]
@@ -978,6 +1049,13 @@ function Rebuild()
   AddNodes(pm)
   if On("corpse") then AddCorpse(pm) end
   if On("party") then AddParty(pm) end
+  if ns.navTestT then targets[#targets + 1] = ns.navTestT end   -- the fake marker of /chud navtest, while it is up
+  local keep = {}
+  for i = 1, #targets do
+    local t = targets[i]
+    if t.primary or t.focus or t.kind == "gnext" then keep[NavR.Key(t)] = true end
+  end
+  NavR.Prune(keep)
 end
 
 -- Bearing update (every TICK seconds) --------------------------------------------------------
@@ -990,7 +1068,8 @@ local function TargetXY(t, pm)
     t.cmap, t.cfrom, t.cx, t.cy = pm, t.mapID, nil, nil
     local cont, wp = Try(C_Map.GetWorldPosFromMapPos, t.mapID, CreateVector2D(t.x, t.y))
     if cont and wp then
-      t.cx, t.cy = XY(Try(C_Map.GetMapPosFromWorldPos, cont, wp, pm))
+      local _, pos = Try(C_Map.GetMapPosFromWorldPos, cont, wp, pm)   -- returns the map ID first, then the position
+      t.cx, t.cy = XY(pos)
     end
   end
   return t.cx, t.cy
@@ -1027,9 +1106,36 @@ end
 -- Has the pointer's node been reached? Checked at every Tick and every FastTick (so about every frame while moving), and the
 -- next pointer is picked at once, not at the next scheduled re-query.
 local acc   -- (defined with the timers below; declared here so a reach can ask for an immediate re-query)
+-- A node you are standing at while the game highlights an object of its kind stays on the bar until you loot it or leave: the
+-- highlight is the game saying "this one is right here", so the pointer must not move on to another node meanwhile.
+local held = {}          -- key -> { kind, ref = { x, y, mapID }, at }
+local HOLD_MAX = 90      -- seconds a node can be held, in case the object stays highlighted after it is looted
+local function Holding(t, dist)
+  if not (t and t.gather ~= false and t.key and dist and dist < 15) then return false end
+  local kind = t.nodeKind or t.kind
+  local hk = ns.HighlightKind and ns.HighlightKind()
+  if not hk or hk ~= kind then return false end
+  local h = held[t.key]
+  if not h then h = { kind = kind, ref = { x = t.x, y = t.y, mapID = t.mapID }, at = GetTime() }; held[t.key] = h end
+  return GetTime() - h.at < HOLD_MAX
+end
+-- Held nodes whose highlight is gone (looted, or you walked off) count as reached now; `all` releases every one at once (loot window opened).
+local function ReleaseHeld(all)
+  if next(held) == nil then return end
+  local hk = (not all) and ns.HighlightKind and ns.HighlightKind()
+  for key, h in pairs(held) do
+    if all or hk ~= h.kind or GetTime() - h.at >= HOLD_MAX then
+      held[key] = nil
+      MarkVisited(key); MarkAround(h.ref); forceRebuild = true
+      acc = TICK
+    end
+  end
+end
+function ns.HoldActive() return next(held) ~= nil end
 -- Counts the pointer's node as visited when it is close enough (and the highlight gate agrees); true if it moved on.
 local function CheckReach(t)
   if not (t and t.dist and t.key) or IsVisited(t.key) then return false end
+  if Holding(t, t.dist) then return false end
   if not (t.dist < VISIT_R or (t.dist < 15 and ns.SoftMatched and ns.SoftMatched())) then return false end
   if ns.ReachGate and not ns.ReachGate(t) then return false end
   if ns.NodeReached then ns.NodeReached() end
@@ -1059,6 +1165,12 @@ local GATHER_N = 8
 local gl = { herb = {}, ore = {}, box = {} }
 local scanPX, scanPY   -- the player's position at the last full scan of every target
 -- The main update: finds the player, chooses which targets to show (nearest few per group), and redraws the bar when something changed.
+-- The step a distance label changes in, for redraw detection: every yard for labels that are read closely (the Next Node pointer
+-- and the primary marker, party members), every 5 yards for the rest.
+local function DistStep(t, dist)
+  if t.primary or t.kind == "party" or t.kind == "gnext" then return floor(dist) end
+  return floor(dist / 5)
+end
 local function Tick()
   local pm = Try(C_Map.GetBestMapForUnit, "player")
   local px, py = XY(pm and Try(C_Map.GetPlayerMapPosition, pm, "player"))
@@ -1067,7 +1179,7 @@ local function Tick()
   local partyMoved = #partyT > 0 and RefreshParty()
   -- Standing still with the same targets: distances and bearings cannot have changed, so keep the last result.
   -- (tickNo and the active list are left alone, so the next real Tick still sees these icons as already drawn.)
-  if not tickDirty and not partyMoved and px and pm == tickPm and px == tickPX and py == tickPY then return end
+  if not tickDirty and not partyMoved and px and pm == tickPm and px == tickPX and py == tickPY and not NavR.Settling() then return end
   -- Moved only a little since every target was last scanned: which icons are on the bar cannot meaningfully have changed,
   -- so only those icons are re-aimed. Every target is scanned again after RESCAN yards, or when anything else changed.
   local light = false
@@ -1096,13 +1208,17 @@ local function Tick()
         lastPX, lastPY = px, py
         lastPm, lastW, lastH = pm, w, h
         scanPX, scanPY = px, py
-        local range, qRange = db.mk_range or 500, db.mk_qRange or 600
+        local range, qRange = db.mk_range or 800, db.mk_qRange or 1200
         wipe(best)
         -- With the Next Node pointer on, its node is drawn as the large pointer instead of as a second, smaller icon.
         local nextOn = db.mk_gnext ~= false
         local nextOnly = nextOn and db.mk_gnextOnly == true   -- gathering nodes other than the pointer's are not drawn at all
         local gN = db.mk_gatherN or GATHER_N
         for _, arr in pairs(gl) do wipe(arr) end
+        ReleaseHeld()
+        local onlyK = db.mk_gnextKind
+        if onlyK ~= "herb" and onlyK ~= "ore" and onlyK ~= "box" then onlyK = nil end
+        local nearG, ptrD   -- distance to the nearest eligible gathering node, and to the pointer's node
         local fNear   -- nearest icon of the focused quest (when Questie supplies its primary marker)
         for i = 1, #targets do
           local t = targets[i]
@@ -1116,10 +1232,12 @@ local function Tick()
             local isPtr = gnextT and t.key == gnextT.key
             local near = dist < VISIT_R or (isPtr and dist < 15 and ns.SoftMatched and ns.SoftMatched())
             local gated = t.gather and near and isPtr and ns.ReachGate and not ns.ReachGate(gnextT)
-            if t.gather and near and not gated then
+            if t.gather and near and not gated and not Holding(t, dist) then
               if gnextT and t.key == gnextT.key and not IsVisited(t.key) and ns.NodeReached then ns.NodeReached() end
               MarkVisited(t.key); MarkAround(t); forceRebuild = true   -- walked up to it: it leaves the bar
             end
+            if t.gather and (not onlyK or t.kind == onlyK) and (not nearG or dist < nearG) then nearG = dist end
+            if isPtr then ptrD = dist end
             local limit = (t.src == "questie") and qRange or range
             if t.focus then
               -- An icon of the focused quest: it shows like any other (nearest per type, within range), and the
@@ -1158,6 +1276,11 @@ local function Tick()
             end
           end
         end
+        -- The pointer is clearly farther than the nearest node (a node it skipped past, or one that just came into range): re-pick now
+        -- instead of at the next scheduled rebuild.
+        if ptrD and nearG and nearG * KEEP_PCT + KEEP_YD < ptrD and GetTime() - lastRepick > 1 then
+          lastRepick = GetTime(); forceRebuild = true
+        end
         if fNear then
           fNear.primary, fNear.kind = true, "tracked"
           best[fNear.group] = fNear
@@ -1171,9 +1294,10 @@ local function Tick()
   end
   for i = 1, #active do
     local t = active[i]
+    if t.kind == "gnext" or t.primary then NavR.AimTarget(t, pm, px, py) end
     t.bearing = Bearing(t.east, t.north)
     -- Only worth a redraw if the icon is new to the bar, moved at least 0.15 degrees, or its 5-yard distance label changed.
-    local d5 = floor(t.dist / 5)
+    local d5 = DistStep(t, t.pdist or t.dist)
     if (not light and t.seen ~= tickNo - 1) or not t.drawn or abs(t.bearing - t.drawn) > 0.15 or d5 ~= t.drawnD then
       t.drawn, t.drawnD, changed = t.bearing, d5, true
     end
@@ -1242,7 +1366,8 @@ local function ShowTip(ic)
       end
     end
   end
-  if t.dist then GameTooltip:AddLine(format("%d yd away", t.dist), 0.7, 0.7, 0.7) end
+  if t.pdist then GameTooltip:AddLine(format("%d yd away by path (%d in a straight line)", t.pdist, t.dist), 0.7, 0.7, 0.7)
+  elseif t.dist then GameTooltip:AddLine(format("%d yd away", t.dist), 0.7, 0.7, 0.7) end
   if Focusable(t) then GameTooltip:AddLine("Click to focus this quest", 0.5, 0.8, 1) end
   if t.kind == "gnext" or t.gather then GameTooltip:AddLine("Right-click to skip this node (back in " .. ((t.nodeKind or t.kind) == "box" and 20 or 10) .. " min)", 1, 0.7, 0.3) end
   GameTooltip:Show()
@@ -1299,7 +1424,50 @@ local function GetIcon(i)
 end
 
 -- Sets an icon's texture and tint for its target.
+-- CHUD's own icon set (the Experiments panel switches it on): high-resolution white badges that take their color from a tint.
+local ICON_DIR = "Interface\\AddOns\\CHUD\\media\\"
+local CHUD_ICON = { giver = "icon_giver", turnin = "icon_turnin", tracked = "icon_active", herb = "icon_herb", ore = "icon_ore",
+  box = "icon_chest", corpse = "icon_death" }
+local PARTY_ICON = { TANK = "icon_party_tank", HEALER = "icon_party_heal", DAMAGER = "icon_party_dps" }
+-- Questie's objective type -> icon, following Questie's own art: slay a sword, loot a sack, event a magnifier, object a gear, talk a bubble.
+local OBJ_ICON = { [1] = "icon_obj_kill", [2] = "icon_obj_item", [3] = "icon_obj_event", [4] = "icon_obj_object", [5] = "icon_obj_talk",
+  [17] = "icon_obj_object" }
+local RING_ONLY_FALLBACK = { icon_obj_event = "icon_obj_item", icon_obj_object = "icon_obj_item", icon_obj_talk = "icon_obj_item" }   -- the ring style has no art for these
+-- The file name (without folder) of CHUD's icon for a target, or nil when this kind keeps the game's icon.
+local function ChudIconFile(t)
+  local k = t.kind
+  if k == "objective" then return OBJ_ICON[t.qicon] or "icon_obj_item" end
+  if k == "party" then return PARTY_ICON[t.role] or "icon_party" end
+  return CHUD_ICON[k]
+end
+-- Colors used when "Original Icon Colors" is on and CHUD's icon set is in use (the game's own colors do not exist for these).
+local CHUD_NATIVE = { giver = { 1, 0.82, 0 }, turnin = { 1, 0.82, 0 }, tracked = { 1, 0.82, 0 }, gnext = { 1, 0.82, 0 }, objective = { 1, 0.92, 0.62 },
+  herb = { 0.4, 1, 0.42 }, ore = { 1, 0.6, 0.18 }, box = { 0.45, 0.78, 1 }, corpse = { 0.72, 0.66, 0.9 } }
+local function ClassColor(t)
+  local cc = t.classFile and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[t.classFile]
+  if cc then return cc.r, cc.g, cc.b end
+end
+
+-- CHUD's icon file for a target, or nil to use the game's. The Next Node pointer always gets CHUD's arrow, so it is not mistaken for
+-- a map pin, except while the Screen Marker is on: it draws the game's map pin on screen and the bar icon is the same pin.
+local function ChudFor(t)
+  local db = ns.db
+  if not db then return nil end
+  if t.kind == "gnext" then return (not db.mk_world) and "icon_next" or nil end
+  return db.t_icons and ChudIconFile(t) or nil
+end
+local GNEXT_ARROW = 0.55   -- CHUD's arrow fills its whole tile, unlike the padded map pin, so it is drawn smaller
 local function SetIcon(tex, t)
+  local f = ChudFor(t)
+  if f then
+    local db = ns.db
+    -- The bold style when asked for; the pointer uses it too when the rest of the icon set is off.
+    if t.kind == "gnext" then
+      -- Two arrows: copper-gold art for Original Icon Colors, and a white shaded one that takes the icon color like the other icons.
+      f = db.mk_native and "icon_next" or "iconb_next"
+    elseif db.t_iconsB then f = "iconb_" .. f:sub(6) else f = RING_ONLY_FALLBACK[f] or f end   -- icon_giver -> iconb_giver
+    tex:SetTexture(ICON_DIR .. f .. ".tga"); tex:SetTexCoord(0, 1, 0, 1); return
+  end
   if t.file then tex:SetTexture(t.file); tex:SetTexCoord(0, 1, 0, 1); return end   -- Questie's own icon art
   local spec = ICON[t.kind] or {}
   local list = t.atlas and { t.atlas } or spec.atlases
@@ -1326,12 +1494,21 @@ local function Restyle(ic, t)
   local db = ns.db
   local c, native = db.mk_color, db.mk_native
   SetIcon(ic.tex, t)
-  if native then
+  local chud = ChudFor(t)
+  -- A fixed color for this icon: class color for party members (when on), or the per-kind color of CHUD's icons in native mode.
+  local kr, kg, kb
+  if t.kind == "party" and db.t_partyColor ~= false then kr, kg, kb = ClassColor(t) end
+  if not kr and native and chud and CHUD_NATIVE[t.kind] then kr, kg, kb = unpack(CHUD_NATIVE[t.kind]) end
+  if t.kind == "gnext" and chud and native then
+    ic.tex:SetDesaturated(false); ic.tex:SetVertexColor(1, 1, 1, 1); ic.tex:SetAlpha(1)   -- Original Icon Colors: the arrow's own copper-gold art
+  elseif kr then
+    ic.tex:SetDesaturated(not chud); ic.tex:SetVertexColor(kr, kg, kb, 1); ic.tex:SetAlpha(1)   -- not desaturated: CHUD's art is already white
+  elseif native then
     ic.tex:SetDesaturated(false); ic.tex:SetVertexColor(1, 1, 1, 1); ic.tex:SetAlpha(1)   -- the game's own colors
   else
     ic.tex:SetDesaturated(true); ic.tex:SetVertexColor(c[1], c[2], c[3], 1); ic.tex:SetAlpha(c[4])
   end
-  local base = native and 1 or c[4]
+  local base = (native or kr) and 1 or c[4]
   if native then ic.glow:SetVertexColor(1, 0.82, 0, 1) else ic.glow:SetVertexColor(c[1], c[2], c[3], 1) end
 
   local sa = db.mk_shadowAlpha or 0
@@ -1413,7 +1590,7 @@ function ns.UpdateNodeHint()
   HintPlace(h.side or "R")
   local tc = h.toastColor or { 0.4, 1, 0.4 }
   h.fs:SetText(h.toastText or "Node Reached"); h.fs:SetTextColor(tc[1], tc[2], tc[3], 1)
-  h:SetAlpha(1)
+  h:SetAlpha(min(1, (h.toastUntil - GetTime()) / 0.5))   -- keep the fade the OnUpdate is running; forcing 1 here made it flicker
   h:Show()
 end
 -- Called when you walk up to the node the pointer was on.
@@ -1584,7 +1761,7 @@ function ns.UpdateWorldMarker(t, b)
       sl.R:SetPoint("BOTTOMLEFT", beam, "BOTTOM", 0, y); sl.R:SetPoint("TOPRIGHT", beam, "BOTTOMRIGHT", 0, y + sh)
     end
   end
-  f.fs:SetText(format("%s  %d yd", t.nodeName or "Node", floor(dist / 5 + 0.5) * 5))
+  f.fs:SetText(format("%s  %d yd", t.nodeName or "Node", floor(dist + 0.5)))
   -- Fallback estimate, used only when the client has no navigation frame: a pinhole camera 90 degrees wide at 4:3.
   local rel = ((t.bearing - b + 540) % 360) - 180
   local edge = abs(rel) >= 85
@@ -1609,10 +1786,24 @@ for i, kind in ipairs(DEMO_KINDS) do
     primary = (kind == "gnext") or nil }
 end
 for _, t in ipairs(demo) do if not t.gather then demoNextOnly[#demoNextOnly + 1] = t end end   -- the same set without herbs, ore and chests
--- Turns the demo markers on or off and redraws.
-function ns.SetDemoMarkers(on)
+-- A crowded set for the Experiments panel: fifteen icons within about 20 degrees of where you face (`off` is relative to your heading),
+-- including party members with roles and classes, so overlap, layering, party scaling and icon sets can be judged.
+local crowd, crowdOn = {
+  { "gnext", 0, 70, primary = true }, { "party", -3, 25, role = "TANK", classFile = "WARRIOR" },
+  { "party", 0, 60, role = "HEALER", classFile = "PRIEST" }, { "party", 3, 140, role = "DAMAGER", classFile = "MAGE" },
+  { "party", 5, 220, classFile = "ROGUE" }, { "giver", -6, 90 }, { "turnin", -2, 110 }, { "objective", 2, 80, qicon = 1 },
+  { "objective", 6, 150, qicon = 4 }, { "objective", -5, 130, qicon = 5 }, { "objective", 9, 170, qicon = 3 }, { "herb", -8, 45, gather = true }, { "ore", -4, 160, gather = true }, { "box", 8, 100, gather = true },
+  { "tracked", 1, 300 }, { "corpse", -10, 400 }, { "rare", 4, 200 },
+}, false
+for i, e in ipairs(crowd) do
+  crowd[i] = { kind = e[1], off = e[2], dist = e[3], primary = e.primary, role = e.role, classFile = e.classFile, qicon = e.qicon,
+    gather = e.gather, bearing = 0, label = (e[1] == "party") and ({ "Tank", "Healer", "Mage", "Rogue" })[(i == 2 and 1) or (i == 3 and 2) or (i == 4 and 3) or 4] or nil }
+end
+-- Turns the demo markers on or off and redraws. `isCrowd` picks the crowded set from the Experiments panel.
+function ns.SetDemoMarkers(on, isCrowd)
   on = on and true or false
-  if demoOn == on then return end
+  crowdOn = on and isCrowd and true or false
+  if demoOn == on and not isCrowd then return end
   demoOn = on
   for _, ic in ipairs(icons) do ic.t = nil end   -- every icon is restyled for whatever it shows next
   if ns.Redraw then ns.Redraw() end
@@ -1622,7 +1813,8 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
   lastB, lastPpd, lastHalf, lastFade, lastZone = b, ppd, half, fade, fadeZone
   -- The setup tour shows the demo set instead of the real icons, without the other herbs, ore and chests when Only Show Next Node is on.
   local ndb = ns.db
-  local active = demoOn and ((ndb.mk_gnext ~= false and ndb.mk_gnextOnly == true) and demoNextOnly or demo) or active
+  local active = demoOn and (crowdOn and crowd or ((ndb.mk_gnext ~= false and ndb.mk_gnextOnly == true) and demoNextOnly or demo)) or active
+  if demoOn and crowdOn then for _, t in ipairs(crowd) do t.bearing = (b + t.off) % 360 end end
   lastLayoutAt = GetTime()
   local db = ns.db
   local base = db.mk_size or 16
@@ -1632,6 +1824,7 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
   local dir = outside and OutsideDir() or 0   -- +1 above the bar, -1 below it
   local shown = 0
   local hintT
+  local layerBase = ns.contentTop:GetFrameLevel()
   for i = 1, #active do
     local t = active[i]
     local x = (((t.bearing - b + 540) % 360) - 180) * ppd
@@ -1639,11 +1832,24 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
     -- An icon past the end of the bar is never drawn (only the primary one is pinned to the edge), so skip all its work.
     if t.primary or abs(x) <= half then
     local ic = GetIcon(shown + 1)
+    -- Drawing order: the Next Node on top, then the corpse and tracked quest, party, quest icons, rares and treasures, nodes at the
+    -- bottom; within a group the nearer icon is above the farther one. (Without a level, frames draw in the order they were
+    -- created, which put the farthest icons over the nearest.)
+    local lvl = layerBase + 1
+    if db.t_layer ~= false then
+      -- Top to bottom: quest icons (objectives, turn-ins, givers), the Next Node, the tracked quest and corpse, party members,
+      -- rares and treasures, then gathering nodes.
+      local pr = (FADE_RANGE[t.kind] and 6) or (t.kind == "gnext" and 5) or (t.primary and 4) or (t.kind == "party" and 3)
+        or ((t.kind == "rare" or t.kind == "treasure") and 1) or (t.gather and 0) or 1
+      lvl = layerBase + 1 + pr * 40 + (39 - min(i, 39))
+    end
+    if ic.lvl ~= lvl then ic.lvl = lvl; ic:SetFrameLevel(lvl) end
     local size, dim = base, 1
     if t.primary and t.kind ~= "corpse" and t.kind ~= "gnext" then   -- the corpse is pinned like a primary but sized like a normal icon, and shrinks with distance
       size = min(base * FOCUS_SCALE, maxSize)
     elseif t.kind == "gnext" then
       size = min(52, base * (db.mk_gnextScale or 1.6))   -- the Next Node is meant to be seen first, so it is larger than other icons
+      if ChudFor(t) then size = size * GNEXT_ARROW end
     elseif FADE_RANGE[t.kind] then
       -- Quest givers and objectives shrink and fade the farther away they are; each has its own distance.
       local spec = FADE_RANGE[t.kind]
@@ -1653,6 +1859,9 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
       -- Nodes are small and faint far away and grow as you close in, over the last 150 yards.
       local f = min(t.dist / 150, 1)
       size, dim = base * (1.15 - 0.55 * f), 1 - 0.3 * f
+    elseif t.kind == "party" and db.t_partyScale ~= false then
+      -- Party members are shown at any distance, but shrink with it: full size up close, 55% at 300 yards and beyond.
+      size = max(6, base * (1 - 0.45 * min(t.dist / 300, 1)))
     elseif depth and t.limit and t.limit > 0 then
       -- Farther icons are smaller, down to FAR_SCALE of normal at the edge of their range.
       size = max(6, base * (1 - (1 - FAR_SCALE) * min(t.dist / t.limit, 1)))
@@ -1676,7 +1885,7 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
       if isParty then
         if ic.dt ~= t or ic.d5 ~= -1 then ic.dt = t; ic.d5 = -1; ic.dist:SetText(t.label) end
       else
-        local d5 = floor(t.dist / 5 + 0.5) * 5
+        local d5 = floor((t.pdist or t.dist) + 0.5)
         if ic.dt ~= t or ic.d5 ~= d5 then ic.dt = t; ic.d5 = d5; ic.dist:SetText(d5 .. " yd") end
       end
       reach = max(size, ic.dist:GetStringWidth())
@@ -1738,28 +1947,33 @@ ns.LayoutMarkers = ns.Perf("LayoutMarkers", ns.LayoutMarkers)
 
 -- Smooth movement for close-up icons ---------------------------------------------------------------
 -- The full Tick (every TICK seconds) re-scans every target. A nearby icon swings quickly as you move, so
--- at that rate it jumps. While you move and any shown icon is within NEAR yards, only the icons on the bar
+-- at that rate it jumps. While you move and any shown icon is within NEAR yards (or is the pointer or primary marker, at any distance), only the icons on the bar
 -- are re-aimed, at the rate the player chose (mk_rate), and only the icons are re-placed, not the whole
 -- compass. Standing still costs nothing: the player's position is unchanged, so it returns at once.
 local NEAR = 150
 -- Between full ticks: updates distance and bearing of nearby icons every frame while you move or a party icon glides.
 local function FastTick(gliding)
   if not lastB or #active == 0 or not lastPm then return end
+  -- The pointer and the primary marker follow a walking route at any distance: their bearing is smoothed per update, so
+  -- it has to be updated at the fast rate too, or it steps four times a second beyond NEAR yards.
   local near = false
   for i = 1, #active do
-    if active[i].dist < NEAR then near = true; break end
+    local t = active[i]
+    if t.dist < NEAR or t.kind == "gnext" or t.primary then near = true; break end
   end
   if not near then return end
   local px, py = XY(Try(C_Map.GetPlayerMapPosition, lastPm, "player"))
-  if not px or (px == lastPX and py == lastPY and not gliding) then return end
+  if not px or (px == lastPX and py == lastPY and not gliding and not NavR.Settling()) then return end
   lastPX, lastPY = px, py
   for i = 1, #active do
     local t = active[i]
     local tx, ty = TargetXY(t, lastPm)
     if tx then
       local dist, east, north = Dist(tx, ty, px, py, lastW, lastH)
-      t.dist, t.bearing = dist, Bearing(east, north)
-      t.drawn, t.drawnD = t.bearing, floor(dist / 5)   -- keep Tick's change detection in step
+      t.dist, t.east, t.north = dist, east, north
+      if t.kind == "gnext" or t.primary then NavR.AimTarget(t, lastPm, px, py) end   -- keep following the walking route
+      t.bearing = Bearing(t.east, t.north)
+      t.drawn, t.drawnD = t.bearing, DistStep(t, t.pdist or dist)   -- keep Tick's change detection in step
     end
   end
   for i = 1, #active do
@@ -1799,24 +2013,51 @@ local function Record(p)
   local w, h = Try(C_Map.GetMapWorldSize, pm)
   if not (x and Num(w) and Num(h) and w > 0) then return end
   -- A node of another addon within reach of this gather counts as reached, so the Next Node pointer moves on.
+  -- The nearest one is also the answer to "did CHUD already know this node": gathering range is 5 yards and the node data is
+  -- rounded to a few yards, so a node within MATCH_R counts as the same one.
+  local nearest = math.huge
   for i = 1, #gmCache.list do
     local t = gmCache.list[i]
     if t.kind == p.kind and t.mapID == pm then
       local dx, dy = (t.x - x) * w, (t.y - y) * h
-      if dx * dx + dy * dy <= 20 * 20 then MarkVisited(t.key); needRebuild = true end
+      local d2 = dx * dx + dy * dy
+      if d2 < nearest then nearest = d2 end
+      if d2 <= 20 * 20 then MarkVisited(t.key); needRebuild = true end
     end
   end
+  nearest = math.sqrt(nearest)
   db.nodes = db.nodes or {}
   local byKind = db.nodes[p.kind]; if not byKind then byKind = {}; db.nodes[p.kind] = byKind end
   local list = byKind[pm]; if not list then list = {}; byKind[pm] = list end
+  local nearestOwn = math.huge
   for i = 1, #list do
     local n = list[i]
     local dx, dy = (n.x - x) * w, (n.y - y) * h
-    if dx * dx + dy * dy <= DEDUPE * DEDUPE then n.name = p.name or n.name; return end
+    local d = math.sqrt(dx * dx + dy * dy)
+    if d < nearestOwn then nearestOwn = d end
+    if d <= DEDUPE then
+      n.name = p.name or n.name
+      if db.t_nodeStats then print(("|cff66ccffCHUD|r %s: known (your earlier gather, %.0f yd)"):format(p.kind, d)) end
+      return
+    end
+  end
+  local known = nearest <= MATCH_R
+  if db.t_nodeStats then
+    print(("|cff66ccffCHUD|r %s: nearest data node %s, nearest own gather %s -> %s"):format(p.kind,
+      nearest < math.huge and ("%.1f yd"):format(nearest) or "none", nearestOwn < math.huge and ("%.1f yd"):format(nearestOwn) or "none",
+      known and "known" or "NEW"))
   end
   if #list >= MAX_NODES then table.remove(list, 1) end   -- drop the oldest
   list[#list + 1] = { x = floor(x * 1e5 + 0.5) / 1e5, y = floor(y * 1e5 + 0.5) / 1e5, name = p.name }
   needRebuild = true
+  -- A flourish only for a node nothing knew about, and only when some node data was loaded to compare against (an empty list
+  -- would make every gather look new). At most one every 2 seconds.
+  local now = GetTime()
+  if not known and #gmCache.list > 0 and db.t_nodeFx ~= false and now - lastNewFx > 2 and ns.NodeReached then
+    lastNewFx = now
+    ns.NodeReached("New " .. (({ herb = "Herb", ore = "Ore", box = "Chest" })[p.kind] or "Node") .. " Logged", { 0.4, 1, 0.55 })
+    pcall(PlaySound, 856)
+  end
 end
 
 -- Events and timing ---------------------------------------------------------------------------
@@ -1849,6 +2090,7 @@ ev:SetScript("OnEvent", function(_, event, ...)
     return
   end
   if event == "LOOT_OPENED" then
+    ReleaseHeld(true)
     for slot = 1, (GetNumLootItems and GetNumLootItems() or 0) do
       local g = GetLootSourceInfo and GetLootSourceInfo(slot)
       if type(g) == "string" and not (issecretvalue and issecretvalue(g)) then
@@ -1887,7 +2129,7 @@ ev:SetScript("OnUpdate", ns.Perf("Markers", function(_, elapsed)
   local gliding = SmoothParty(elapsed)
   if acc < TICK then
     -- Between full ticks: keep close-up icons smooth, at the chosen rate.
-    if accFast >= 1 / max(ns.db.mk_rate or 24, 1) then accFast = 0; FastTick(gliding) end
+    if ns.db.mk_everyFrame or accFast >= 1 / max(ns.db.mk_rate or 24, 1) then accFast = 0; FastTick(gliding) end
     return
   end
   acc, accFast = 0, 0
@@ -1910,6 +2152,8 @@ function ns.MarkerDebug()
   local counts = {}
   for _, t in ipairs(targets) do counts[t.kind] = (counts[t.kind] or 0) + 1 end
   for k, n in pairs(counts) do print("  ", k, n) end
+  print("CHUD path guidance:", NavR.On() and "on" or "off", "| walking data for this continent:", tostring(NavR.HasData(pm and x and (NavR.PlayerWorld(pm, x, y)))))
+  for _, line in ipairs(NavR.Status()) do print("  ", line) end
   local rec = {}
   for _, kind in ipairs({ "herb", "ore", "box" }) do
     local n = 0
@@ -1981,7 +2225,7 @@ function ns.MarkerDebug()
                   local dx, dy = (fr.x / 100 - x) * w, (fr.y / 100 - y) * h
                   local dist = sqrt(dx * dx + dy * dy)
                   if not nearest or dist < nearest then nearest, nearestQuest = dist, qid end
-                  if dist <= (db.mk_qRange or 600) then g.near = g.near + 1 end
+                  if dist <= (db.mk_qRange or 1200) then g.near = g.near + 1 end
                 end
               end
             end
@@ -1990,7 +2234,7 @@ function ns.MarkerDebug()
       end
     end
     print("  questie givers:", "total", g.all, "| hidden (world map copy)", g.hiddenWorld, "(minimap copy)", g.hiddenMini,
-      "| shown", g.shown, "| on this map", g.onMap, "| within", db.mk_qRange or 600, "yd", g.near,
+      "| shown", g.shown, "| on this map", g.onMap, "| within", db.mk_qRange or 1200, "yd", g.near,
       "| nearest", nearest and format("%d yd (quest %s)", floor(nearest), tostring(nearestQuest)) or "none on this map")
     local list = {}
     for m, n in pairs(byMap) do list[#list + 1] = { m = m, n = n } end

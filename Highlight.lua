@@ -11,17 +11,16 @@ local ADDON, ns = ...
 -- values, and gives them back when the option is turned off or on logout. If another addon (Lueur) already set them,
 -- nothing is written. Nothing is written in combat; it waits until combat ends.
 --
--- Reaching a node: the Next Node counts as visited when the game targets an object of its kind (within about 15 yards), or
--- when you are within SURE_R yards, or MISS_TIME seconds after you first got within CHECK_R yards (leaving the radius does not
--- cancel that timer). If the timer ends while you are still near and facing the spot with nothing detected, the node is
--- treated as gone and the "Node Not Here" effect plays; otherwise the visit is registered quietly.
+-- Reaching a node: "Node Reached" shows only when the game targets an object of its kind (within about 15 yards), which means
+-- the object is in front of you. Otherwise MISS_TIME seconds after you first got within CHECK_R yards (leaving the radius does
+-- not cancel that timer) the node is settled: if you are still near and facing the spot with nothing detected it is treated
+-- as gone and the "Node Not Here" effect plays; if you were not facing it the visit is registered quietly, with no message.
 
 local SOFT = "softinteract"
 local MEDIA = "Interface\\AddOns\\CHUD\\media\\"
 local floor, max, sin, lower = math.floor, math.max, math.sin, string.lower
-local CHECK_R = 12       -- yards: inside this for MISS_TIME, the visit counts whether or not the game found the object
-local SURE_R = 7        -- yards: this close, the node counts as reached by distance alone, even if the game is not targeting it
-local MISS_TIME = 0.5    -- seconds inside CHECK_R without a matching object before the visit is registered anyway
+local CHECK_R = 9        -- yards: inside this for MISS_TIME, the visit counts whether or not the game found the object
+local MISS_TIME = 0.5    -- seconds inside CHECK_R without a matching object before the node is settled (the game can pick an object up from 15 yards, so this is enough)
 local RANGE = "15"       -- soft-target search range the game accepts (meters)
 
 -- Calls fn under pcall and returns its first result, or nil.
@@ -127,6 +126,17 @@ local function Current()
   return name, KindOf(name), plate
 end
 
+-- The kind (herb, ore or box) of the object the game is highlighting right now, or nil. Markers.lua holds the Next Node on a
+-- node you are standing at while this is set.
+function ns.HighlightKind()
+  if not Detecting() or InCombatLockdown() then return nil end
+  local _, kind, plate = Current()
+  if not (kind and plate) then return nil end
+  local db = ns.db
+  if db[kind == "box" and "mk_containers" or kind == "ore" and "mk_ore" or "mk_herbs"] == false then return nil end
+  return kind
+end
+
 -- The effect ---------------------------------------------------------------------------------------------
 
 local fx
@@ -187,7 +197,7 @@ local matched = false
 -- Called by the pointer before it counts a node as reached.
 function ns.ReachGate(t)
   if InCombatLockdown() or not (t and t.nodeKind) or not Detecting() then return true end   -- in combat the game's targeting is not reliable: distance alone decides
-  return matched or (t.dist ~= nil and t.dist < SURE_R)   -- the game only targets what you face; up close, distance decides
+  return matched   -- the game only targets what you face, so a match means the node is in front of you; distance alone no longer counts
 end
 -- True while the game is targeting an object of the pointer's kind (and the highlight is therefore showing).
 function ns.SoftMatched() return matched and not InCombatLockdown() end
@@ -204,6 +214,9 @@ local function Check()
     if ns.CheckPointerReach then ns.CheckPointerReach() end
     return
   end
+  -- The game is highlighting some other gathering object right in front of you: that one comes first, so nothing is reported
+  -- as gone until it is looted or you walk off.
+  if kind then pend = nil; return end
   local now = GetTime()
   -- Getting inside CHECK_R starts a short timer for that node. Walking out again does not cancel it: when it runs out the
   -- node counts as visited either way, so a fast pass or a few yards of drift still clears it.
@@ -218,9 +231,10 @@ local function Check()
     local facing
     if p.key == t.key and t.dist <= CHECK_R then
       local ok, f = pcall(GetPlayerFacing)
-      if ok and type(f) == "number" and not Secret(f) and t.bearing then
+      local toNode = t.sbearing or t.bearing   -- the straight line to the node: t.bearing follows the walking route, which can point away from it
+      if ok and type(f) == "number" and not Secret(f) and toNode then
         local heading = (360 - math.deg(f)) % 360
-        facing = math.abs(((t.bearing - heading + 540) % 360) - 180) <= 50
+        facing = math.abs(((toNode - heading + 540) % 360) - 180) <= 50
       end
     end
     if facing and ns.NodeMissing then ns.NodeMissing() elseif ns.ForceVisit then ns.ForceVisit(p.key) end

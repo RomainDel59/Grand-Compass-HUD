@@ -48,7 +48,7 @@ Load order is in `CHUD.toc`: `CHUD.lua`, `Themes.lua`, `RareData.lua`, `Markers.
 - Every control has a tooltip, and the tooltip says exactly what the control does, including side effects and what it depends on.
 - When a feature has no data behind it, say so on the control (orange label and explanation).
 - Nothing imports data automatically. Imports happen from the setup tour or an explicit button.
-- Only these commands are public: `/chud`, `unlock`, `lock`, `center`, `reset`, `install`. `/chud debug` stays hidden and out of the menus.
+- Only these commands are public: `/chud`, `unlock`, `lock`, `center`, `reset`, `install`. `/chud debug` stays hidden and out of the menus `/chud navtest` is hidden the same way (a self-test of Path Guidance).
 - Design for a premium feel: consistent spacing, no overlapping text, equal heights for side-by-side panels, smooth fades.
 - Default settings are chosen for new users. Existing preferences are respected on update, except where a release deliberately resets them.
 

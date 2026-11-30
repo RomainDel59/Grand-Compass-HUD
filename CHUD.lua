@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- Colors are {r, g, b, a}. Gradient mode draws two half-textures that blend from
 -- the center color (middle of the bar) out to the edge color (left and right ends).
 ns.defaults = {
-  width = 520, height = 38, x = 0, y = -24, span = 180, fontSize = 14,
+  width = 550, height = 38, x = 0, y = -24, span = 180, fontSize = 14,
   bgMode = "gradient",              -- "solid" or "gradient"
   bgSolid  = { 0.00, 0.00, 0.00, 0.55 },
   bgCenter = { 0.10, 0.10, 0.12, 0.90 },
@@ -44,7 +44,7 @@ ns.defaults = {
   mk_objectives = true,    -- quest objectives and turn-ins on this map
   mk_givers = false,       -- quests you can pick up
   mk_rares = false, mk_treasures = false,
-  mk_corpse = true, mk_gm2 = true, mk_gm2data = true, mk_gl = true, mk_gmFilter = true, mk_gnext = true, mk_gnextOnly = true, mk_partySmooth = true,        -- your corpse, while you are a ghost
+  mk_corpse = true, mk_gm2 = true, mk_gm2data = true, mk_gl = true, mk_gmFilter = true, mk_gnext = true, mk_gnextOnly = true, mk_switchToast = true, mk_nav = false, mk_navMap = false, mk_partySmooth = true,        -- your corpse, while you are a ghost
   -- Fading (see Fade.lua). Off by default; these are not part of a theme.
   fadeOn = false,          -- fade the bar out when none of the "show when" situations apply
   fadeCombat = false, fadeMap = true, fadeMouse = true, fadeRun = true, fadeAuto = false, fadeDead = true,   -- when to show it
@@ -52,22 +52,31 @@ ns.defaults = {
   masterAlpha = 1,         -- overall opacity of the bar, fading or not
   fadeAlpha = 0,           -- opacity while faded out
   mk_party = true,         -- party members (names show only when icons are outside the bar)
-  mk_partyLimit = false,   -- true = party members obey Max Distance; false = shown at any distance
+  mk_partyLimit = false,   -- true = party members obey Max Distance; false = shown at any distance (they still shrink with distance)
+  -- Feature switches on the Tests panel of the right-click menu (new things that can be tried and turned off quickly):
+  t_layer = true,          -- icons are layered by importance (Next Node, party, quests, rares, nodes), nearer on top
+  t_partyScale = true,     -- party icons shrink with distance over 300 yards instead of staying full size
+  t_partyColor = true,     -- party icons take their class color
+  t_iconsB = false,        -- with t_icons: the bold-silhouette style (media\iconb_*.tga) instead of the ring style
+  t_icons = false,         -- CHUD's own icon set (Interface\AddOns\CHUD\media\icon_*.tga) instead of the game's icons
+  t_nodeFx = true,         -- a short effect when you gather a node CHUD did not know
+  t_nodeStats = false,     -- prints how far the nearest known node was each time you gather (for tuning the match distance)
   mk_herbs = false, mk_ore = false, mk_containers = false,   -- recorded gathering spots
   mk_distance = true,      -- distance under the tracked marker
-  mk_size = 16, mk_range = 500,
+  mk_size = 16, mk_range = 800,
   mk_questie = true,       -- use Questie's icons for quests when Questie is installed
-  mk_qRange = 600,         -- yards: Questie icons farther than this are hidden (the focused quest ignores it)
+  mk_qRange = 1200,        -- yards: Questie icons farther than this are hidden (the focused quest ignores it)
   mk_qFocusOnly = false,   -- show Questie icons only for the focused quest
   mk_areaGlow = true,      -- the focused quest's icon glows while you are inside that quest's area (if the client reports it)
-  mk_rate = 24,            -- updates per second for close-up icons while you move (higher = smoother, a little more CPU)
+  mk_everyFrame = true,    -- hidden tuning (/chud navtune, also the Path tuning button in Experiments): re-aim close-up icons on every frame instead of at mk_rate
+  mk_rate = 40,            -- updates per second for close-up icons while you move (higher = smoother, a little more CPU)
   mk_giverRange = 300,     -- yards over which quest giver icons shrink and fade
   mk_objRange = 300,       -- yards over which quest objective icons shrink and fade
   mk_outside = true,       -- icons sit just outside the bar instead of inside its edge
   mk_depth = true,         -- icons get smaller the farther away they are (the focused icon is always the largest)
   mk_color = { 1.00, 0.82, 0.00, 1.00 },        -- icon color (themes set it from their accent)
   mk_shadowAlpha = 0.6, mk_shadowDist = 1.5,   -- icon drop shadow: opacity (0 = off) and distance in pixels
-  mk_native = false,                            -- true = keep the game's own icon colors instead of mk_color
+  mk_native = true,                             -- true = keep the game's own icon colors instead of tinting them with mk_color (the default)
   nodes = {},              -- recorded gathering spots: nodes[kind][mapID] = { {x, y, name}, ... }
   hideBlizzXP = true,   -- hide the default Blizzard XP bar, since CHUD has its own (not part of themes or the group resets)
   rightClickMenu = true,   -- right-click the bar to open the marker/quick menu (it holds unlock, center and every marker option)
@@ -1240,7 +1249,7 @@ root:SetScript("OnLeave", function() GameTooltip:Hide() end)
 -- db.schema records which migrations have run, so each runs once per profile. (Earlier builds used
 -- one-off flags such as numbersReset; a full reset wiped those flags and the migration then ran
 -- again on the next login, overwriting settings the user had chosen since.)
-local SCHEMA = 2
+local SCHEMA = 5
 local SETUP_VERSION = "1.0"   -- saved data from before this release is cleared once at load (see ADDON_LOADED); raise it to force that again
 local OBSOLETE = {   -- settings that no longer exist
   "textOutline", "numbersReset", "outlineReset", "xpFlip", "xpHeight", "xpTicks", "xpBackfill",
@@ -1260,6 +1269,17 @@ function ns.MigrateSavedVariables(d)
   d.outlineWidth = math.min(d.outlineWidth or 0, 2)                                    -- older saves allowed up to 10
   if not FILL_STYLES[d.xpFillStyle] then d.xpFillStyle = ns.defaults.xpFillStyle end   -- removed or unknown style
   for _, k in ipairs(OBSOLETE) do d[k] = nil end
+  if (d.schema or 0) < 3 and d.width then d.width = math.min(1200, d.width + 30) end   -- 1.0.1 made the bar 30 px wider by default, for finer icon placement
+  -- Longer default marker ranges: a range still at the old default moves to the new one; a range the player set is kept.
+  if (d.schema or 0) < 4 then
+    if d.mk_range == 500 then d.mk_range = 800 end
+    if d.mk_qRange == 600 then d.mk_qRange = 1200 end
+  end
+  -- Schema 5: Path Guidance and its minimap path are experiments (off unless the player turns them on in Experiments), and marker icons
+  -- keep the game's own colors by default. Saves from before this are moved to those defaults once; later changes are kept.
+  if (d.schema or 0) < 5 then
+    d.mk_nav, d.mk_navMap, d.mk_native = false, false, true
+  end
   d.schema = SCHEMA
 end
 
@@ -1295,9 +1315,11 @@ ev:SetScript("OnEvent", function(_, event, name, ...)
   if ns.ApplyFactionDefaults then ns.ApplyFactionDefaults() end   -- faction-colored defaults
   CHUDDB = CHUDDB or {}
   db = CHUDDB
+  local fresh = next(db) == nil   -- a brand new profile already has today's defaults, so the migrations do not apply to it
   for k, v in pairs(ns.defaults) do
     if db[k] == nil then db[k] = Copy(v) end
   end
+  if fresh then db.schema = SCHEMA end
   ns.MigrateSavedVariables(db)
   -- Release 1.0 starts everyone from a fresh install: saved settings and imported data from any earlier version are cleared once
   -- and the setup tour runs. Saved themes, recorded gathering spots and the game settings Highlight Node must give back survive.
@@ -1383,6 +1405,14 @@ local function Capture(cmd, fn)
   while #log > LOG_KEEP do table.remove(log, 1) end
 end
 
+-- Adds a finished report (a table of lines, possibly collected asynchronously) to the log as if a command had printed it.
+function ns.LogAdd(cmd, lines)
+  local log = _G.CHUDLog
+  if type(log) ~= "table" then log = {}; _G.CHUDLog = log end
+  log[#log + 1] = { when = date("%Y-%m-%d %H:%M:%S"), cmd = "/chud " .. cmd, lines = lines }
+  while #log > LOG_KEEP do table.remove(log, 1) end
+end
+
 local logFrame
 -- Shows the log window, a text box whose contents can be copied.
 function ns.ShowLog()
@@ -1416,7 +1446,7 @@ end
 -- Slash commands. Listed for players: /chud (settings), unlock, lock, center, reset, install (the setup tour).
 -- Not listed anywhere in the UI: /chud menu (the marker menu, a way back in when the right-click menu is off) and
 -- /chud debug, which runs every diagnostic and shows the combined log in a copyable window. A single one can be run with
--- /chud debug <facing | probe | markers | gm | soft | log | clear | xpdemo | perf>.
+-- /chud debug <trail | facing | probe | markers | gm | soft | log | clear | xpdemo | perf>.
 local DEBUG = {
   { "facing", function() return ns.Debug end },
   { "probe", function() return ns.Probe end },
@@ -1424,13 +1454,21 @@ local DEBUG = {
   { "gm", function() return ns.GMProbe end },
   { "soft", function() return ns.SoftProbe end },
 }
+-- The flight recorder goes first: it is the last 10 seconds before the command, and the path test below would add to it.
+table.insert(DEBUG, 1, { "trail", function() return ns.NavRoute and ns.NavRoute.TrailReport end })
 local function RunDebug(which)
   if which == "" then
     for _, d in ipairs(DEBUG) do
       local fn = d[2]()
       if fn then Capture("debug " .. d[1], fn) end
     end
-    ns.ShowLog()
+    -- Then the walking-path self-test (without its fake marker); the window opens when its report is in.
+    if ns.NavTest then
+      local shown = false
+      ns.NavTest(true, function() if not shown then shown = true; ns.ShowLog() end end)
+    else
+      ns.ShowLog()
+    end
     return
   end
   for _, d in ipairs(DEBUG) do
@@ -1462,6 +1500,8 @@ SlashCmdList.CHUD = function(msg)
     print("CHUD: XP edge wave " .. (db.xpWave ~= false and "on" or "off"))
   elseif cmd == "menu" then if ns.ToggleMarkerMenu then ns.ToggleMarkerMenu() end
   elseif cmd == "debug" then RunDebug(rest)
+  elseif cmd == "navtest" then if ns.NavTest then ns.NavTest() end
+  elseif cmd == "navtune" then if ns.NavTune then ns.NavTune() end
   elseif ns.categoryID then Settings.OpenToCategory(ns.categoryID)
   end
   if ns.RefreshSettings then ns.RefreshSettings() end
