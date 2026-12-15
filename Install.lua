@@ -40,7 +40,7 @@ local function BuildWelcome(p)
   local CARDS = {
     { "1", "A look", "Pick a theme. The bar on your screen changes as you choose." },
     { "2", "Markers", "Choose what it points to: quests, party, herbs, ore, chests." },
-    { "3", "Data", "Connect GatherLite so the gathering markers have something to show. Rare NPCs are built in." },
+    { "3", "Data", "Herb, ore, chest and rare NPC positions are built in. Optionally add more from GatherLite or GatherMate2." },
     { "4", "Fading", "Optionally hide the bar until you need it." },
   }
   local cw, gap = 120, 10
@@ -172,9 +172,9 @@ local function BuildData(p)
     rows[i] = Text(p, "", 46, -80 - (i - 1) * 20, 480, nil, "GameFontHighlightSmall")
     marks[i] = p:CreateTexture(nil, "ARTWORK"); marks[i]:SetSize(16, 16); marks[i]:SetPoint("TOPLEFT", 24, -78 - (i - 1) * 20)
   end
-  Text(p, "1.  Grand Compass HUD looks for GatherLite (best: herbs, ore and chests) or GatherMate2 with GatherMate2_Data (herbs and ore).\n" ..
-    "2.  It copies the node positions once into its own saved data, so the markers keep working even if you later remove those addons. This takes a moment.\n" ..
-    "3.  Rare NPC spawn points are built into Grand Compass HUD, so there is nothing to import. Grand Compass HUD hides rares you kill for 30 minutes.",
+  Text(p, "1.  Herb, ore and chest positions are built into Grand Compass HUD as of this release, so the markers work as soon as it loads.\n" ..
+    "2.  If GatherLite or GatherMate2 (with GatherMate2_Data) is installed, the button below saves any nodes they hold beyond that, such as ones you found yourself. This is optional and takes a moment.\n" ..
+    "3.  Rare NPC spawn points are built in too. Grand Compass HUD hides rares you kill for 30 minutes.",
     24, -150, 500, { 0.85, 0.85, 0.85 }, "GameFontHighlightSmall")
   local result = Text(p, "", 246, -262, 280, nil, "GameFontHighlightSmall")
   local note = Text(p, "", 24, -300, 500, ORANGE, "GameFontHighlightSmall")
@@ -187,26 +187,27 @@ local function BuildData(p)
       rows[i]:SetTextColor(c[1], c[2], c[3])
       marks[i]:SetTexture(good and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady")
     end
-    Row(1, "GatherLite", s.gl and "found" or "not found", s.gl)
-    Row(2, "GatherMate2 + GatherMate2_Data", (s.gm2 and s.data) and "found" or s.gm2 and "found, GatherMate2_Data missing" or "not found", s.gm2 and s.data)
+    local b = s.built
+    Row(1, "Node data (built in)", b and format("%d herbs, %d ore, %d chests", b.counts.herb, b.counts.ore, b.counts.box) or "missing", b ~= nil)
     local inst, readable, n = ns.RareStatus()
-    Row(3, "Rare NPC data (built in)", readable and format("%d rares", n) or "missing", readable)
+    Row(2, "Rare NPC data (built in)", readable and format("%d rares", n) or "missing", readable)
+    Row(3, "GatherLite / GatherMate2 (optional)", (s.gl and "GatherLite found") or (s.gm2 and "GatherMate2 found") or "none found, not needed", true)
     if s.gl or s.gm2 then btn:Enable() else btn:Disable() end
     local g = s.own
     if g and g.counts then
-      result:SetText(format("Grand Compass HUD has its own copy: %d herbs, %d ore, %d chests.", g.counts.herb, g.counts.ore, g.counts.box)); result:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+      result:SetText(format("Added from your addons: %d herbs, %d ore, %d chests.", g.counts.herb, g.counts.ore, g.counts.box)); result:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
     elseif s.gl or s.gm2 then
-      result:SetText("Not imported yet. Press the button."); result:SetTextColor(ORANGE[1], ORANGE[2], ORANGE[3])
+      result:SetText("Optional: press the button to add nodes from your addons."); result:SetTextColor(GREY[1], GREY[2], GREY[3])
     else
-      result:SetText("Nothing to import. Install GatherLite, then run /gcompass install again."); result:SetTextColor(GREY[1], GREY[2], GREY[3])
+      result:SetText("No addon to read. The built-in data is in use."); result:SetTextColor(GREY[1], GREY[2], GREY[3])
     end
     if s.gl and (s.gm2 or s.data) then
-      note:SetText("GatherLite and GatherMate2 overlap and can interfere with each other. Consider turning GatherMate2 off in the AddOns list. Grand Compass HUD keeps its own merged copy, so nothing is lost.")
+      note:SetText("GatherLite and GatherMate2 overlap and can interfere with each other. Consider turning GatherMate2 off in the AddOns list.")
     else
       note:SetText("")
     end
   end
-  btn = UI.Button(p, "Import Gathering Data", 24, -258, 210, function()
+  btn = UI.Button(p, "Add From My Addons", 24, -258, 210, function()
     btn:Disable(); result:SetText("Reading nodes..."); result:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     C_Timer.After(0.15, function()   -- a moment for the message to show before the import runs
       for _, line in ipairs(ns.ImportGatherDataSafe()) do print("|cffd9bf4dGrand Compass HUD:|r " .. line) end
@@ -378,9 +379,6 @@ local function Build()
     if ns.db then ns.db.tourDone = true end
     if ns.SetDemoMarkers then ns.SetDemoMarkers(false) end   -- the fake markers exist only while the tour is open
     if not told then told = true; print("|cffd9bf4dGrand Compass HUD:|r setup closed. Type /gcompass install to run it again.") end
-    if ns.db and not ns.db.gdata then
-      print("|cffd9bf4dGrand Compass HUD:|r |cffffb34dNo gathering data was imported, and Grand Compass HUD never imports it by itself, so herb, ore and chest markers stay empty. Press Refresh Gathering Data in the marker menu (opened from /gcompass), or run /gcompass install.|r")
-    end
   end)
   return f
 end

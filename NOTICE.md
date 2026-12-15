@@ -15,6 +15,7 @@ Anything Grand Compass HUD includes that it did not write is listed here with it
 
 | Input | Used for | Terms |
 |---|---|---|
+| Herb, ore and chest data (`NodeData.lua`) | Herb, ore and chest positions | Generated from GatherLite's built-in Forever node data by Wuild (GPL-3.0-or-later distribution, includes MIT-licensed original code). Regenerated for each release with `tools/make_nodedata.py`. |
 | Rare NPC data (`RareData.lua`) | Rare spawn points and patrol paths | Merged from RareScanner and Questie with the permission of their authors, as credited in `README.md`. That permission is for this data only; it is not part of the GPL grant above. |
 
 New entries are added as outside data or code is brought in.

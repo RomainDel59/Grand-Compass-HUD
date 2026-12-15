@@ -557,15 +557,9 @@ local function BuildMarkerMenu()
       return nil
     end
     local s = ns.GatherSources()
-    local n = s.own and s.own.counts and s.own.counts[kind] or 0
+    local n = (s.built and s.built.counts and s.built.counts[kind] or 0) + (s.own and s.own.counts and s.own.counts[kind] or 0)
     if n > 0 then return nil end
-    if not (s.gl or s.gm2) then
-      return "No gathering data found. Without GatherLite (recommended) or GatherMate2 with GatherMate2_Data, nothing will show here except spots you gather yourself. Install one, then press Refresh Gathering Data in this menu."
-    end
-    if kind == "box" and not s.gl then
-      return "GatherMate2 has no chest data, so nothing will show here except chests you open yourself. Install GatherLite to get chests."
-    end
-    return "Grand Compass HUD's imported copy has no entries for this yet, so nothing will show except spots you gather yourself. Press Refresh Gathering Data in this menu. GatherLite only supplies the kinds whose tracking is switched on in GatherLite."
+    return "Grand Compass HUD's data has no entries for this, so nothing will show except spots you gather yourself. Reinstall Grand Compass HUD, or press Refresh Gathering Data in this menu if GatherLite or GatherMate2 is installed."
   end
   local function C(text, key, y, tip, extra)
     local g2, s2 = opt(key)
@@ -644,11 +638,11 @@ local function BuildMarkerMenu()
     w:ClearAllPoints(); w:SetPoint("TOPLEFT", adv, "TOPLEFT", 264, -468 - (i - 1) * 23)
   end
   C("Herbs", "mk_herbs", -360,
-    "Herb node positions from GatherLite or GatherMate2 (kept in Grand Compass HUD's own copy, see Data Sources) plus spots where you gathered herbs yourself. The nearest 8 show on the bar and grow as you get closer. The game gives addons no way to see live nodes, so a spot can be empty until the node respawns. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
+    "Herb node positions built into Grand Compass HUD (see Data Sources), plus any a refresh added, plus spots where you gathered herbs yourself. The nearest 8 show on the bar and grow as you get closer. The game gives addons no way to see live nodes, so a spot can be empty until the node respawns. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
   C("Ore", "mk_ore", -383,
-    "Ore vein positions from GatherLite or GatherMate2 (kept in Grand Compass HUD's own copy, see Data Sources) plus spots where you mined yourself. The nearest 8 show on the bar and grow as you get closer. The game gives addons no way to see live veins, so a spot can be empty until the vein respawns. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
+    "Ore vein positions built into Grand Compass HUD (see Data Sources), plus any a refresh added, plus spots where you mined yourself. The nearest 8 show on the bar and grow as you get closer. The game gives addons no way to see live veins, so a spot can be empty until the vein respawns. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
   C("Chests / Containers", "mk_containers", -406,
-    "Chest and container positions from GatherLite (GatherMate2 has none) plus spots where you opened something with the Opening cast. The nearest 8 show on the bar and grow as you get closer. A chest you have opened comes back after 20 minutes. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
+    "Chest and container positions built into Grand Compass HUD plus spots where you opened something with the Opening cast. The nearest 8 show on the bar and grow as you get closer. A chest you have opened comes back after 20 minutes. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
   C("Only Show Next Node", "mk_gnextOnly", -429,
     "Hides every herb, ore and chest icon except the large Next Node pointer, for a cleaner bar. It does nothing while Next Node is off. The pointer still moves on to the next closest node once you reach or skip one.")
   C("Switch Message", "mk_switchToast", -452,
@@ -804,7 +798,7 @@ local function BuildMarkerMenu()
   Tip(fadedS, "Faded Opacity", "How solid the bar is while it is faded out. 0% hides it completely until something in Show When happens, or until you move the mouse over where it sits. It never goes above Master Opacity.")
   refreshers[#refreshers + 1] = function() fadedS.Dim(not ns.db.fadeOn) end
 
-  -- Data sources: what is installed, in the order Grand Compass HUD prefers it. Grand Compass HUD keeps its own copy of the gathering data.
+  -- Data sources: the node and rare data that ship with Grand Compass HUD, and the optional addons a refresh can add to it.
   Header(f, "Data Sources", 14, -500, 472)
   local srcRows = {}
   for i = 1, 3 do srcRows[i] = Label(f, "", 14, -526 - (i - 1) * 16, "GameFontHighlightSmall") end
@@ -820,17 +814,17 @@ local function BuildMarkerMenu()
     for _, line in ipairs(ns.ImportGatherDataSafe()) do print("|cffd9bf4dGrand Compass HUD:|r " .. line) end
     Refresh()
   end)
-  Tip(importBtn, "Refresh Gathering Data", "Grand Compass HUD never imports by itself: the setup tour (/gcompass install) or this button does it. This copies every herb, ore and chest node again into Grand Compass HUD's own saved data, so Grand Compass HUD keeps working even if those addons are removed later. Nothing in those addons is changed. Use it after updating or switching on more of their tracking. Your own GatherMate2 nodes are included.",
-    function() local s = ns.GatherSources(); if not (s.gm2 or s.gl) then return "Neither GatherLite nor GatherMate2 was detected, so there is nothing to import." end end)
+  Tip(importBtn, "Refresh Gathering Data", "Grand Compass HUD ships with herb, ore and chest positions already built in, so this is optional. Pressing it reads the nodes GatherLite and GatherMate2 (with GatherMate2_Data) hold on your computer and saves the ones the built-in data does not have, such as nodes you found yourself or newer than this release. Nothing is removed, and GatherLite and GatherMate2 are never changed. If a GatherLite tracking type is off, it is switched on only while the nodes are read and then put back. Nothing imports by itself: the setup tour (/gcompass install) or this button does it.",
+    function() local s = ns.GatherSources(); if not (s.gm2 or s.gl) then return "Neither GatherLite nor GatherMate2 was detected, so there is nothing to add." end end)
   StaticPopupDialogs["GCH_DELETE_GATHER"] = {
-    text = "Delete Grand Compass HUD's imported herb, ore and chest data? GatherLite and GatherMate2 are not touched, and Refresh Gathering Data brings it back.",
+    text = "Delete the extra herb, ore and chest nodes a refresh added? The data that ships with Grand Compass HUD, GatherLite and GatherMate2 are not touched, and Refresh Gathering Data brings them back.",
     button1 = DELETE or "Delete", button2 = CANCEL or "Cancel",
     OnAccept = function() ns.ClearGatherData(); Refresh() end,
     OnShow = function(self) self:SetFrameStrata("TOOLTIP"); self:Raise() end,   -- the settings menus sit in FULLSCREEN_DIALOG, above the popup's own strata
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
   }
-  local deleteBtn = Button(adv, "Delete Imported Gathering Data", 14, -636, 224, function() StaticPopup_Show("GCH_DELETE_GATHER") end)
-  Tip(deleteBtn, "Delete Imported Data", "Erases Grand Compass HUD's own saved copy of the herb, ore and chest nodes, so none of them show on the bar until you import again. Nodes inside GatherLite and GatherMate2 are never touched. Press Refresh Gathering Data to import again.")
+  local deleteBtn = Button(adv, "Delete Refreshed Gathering Data", 14, -636, 224, function() StaticPopup_Show("GCH_DELETE_GATHER") end)
+  Tip(deleteBtn, "Delete Refreshed Data", "Erases the extra herb, ore and chest nodes a Refresh Gathering Data added to your saved data. The data that ships with Grand Compass HUD stays, so the markers keep working. Nodes inside GatherLite and GatherMate2 are never touched. Press Refresh Gathering Data to add them again.")
   refreshers[#refreshers + 1] = function() deleteBtn:SetEnabled(ns.db.gdata ~= nil) end
   local nextChk = Check(f, "Next Node", 14, -255, function() return ns.db.mk_gnext ~= false end,
     function(v) ns.db.mk_gnext = v; ns.MarkersChanged() end)
@@ -861,26 +855,25 @@ local function BuildMarkerMenu()
       srcRows[i]:SetText(text .. "  " .. state)
       if good then srcRows[i]:SetTextColor(0.4, 0.9, 0.4) else srcRows[i]:SetTextColor(0.65, 0.65, 0.65) end
     end
-    Row(1, "GatherLite (recommended: herbs, ore, chests)", s.gl and "found" or "not found", s.gl)
-    local gmState = (s.gm2 and s.data) and "found" or s.gm2 and "found, no GatherMate2_Data" or s.data and "data found, GatherMate2 missing" or "not found"
-    Row(2, "GatherMate2 + GatherMate2_Data (supported: herbs, ore)", gmState, s.gm2 and s.data)
+    local b = s.built
+    Row(1, "Node data (built in" .. (b and (", " .. b.at) or "") .. ")", b and format("%d herbs, %d ore, %d chests", b.counts.herb, b.counts.ore, b.counts.box) or "missing", b ~= nil)
     local _, readable, count = ns.RareStatus()
-    Row(3, "Rare NPC data (built in)", readable and format("%d rares", count) or "missing", readable)
+    Row(2, "Rare NPC data (built in)", readable and format("%d rares", count) or "missing", readable)
+    local found = {}
+    if s.gl then found[#found + 1] = "GatherLite" end
+    if s.gm2 and s.data then found[#found + 1] = "GatherMate2" elseif s.gm2 then found[#found + 1] = "GatherMate2 (no GatherMate2_Data)" end
+    Row(3, "Optional refresh sources", #found > 0 and table.concat(found, ", ") .. " found" or "none found", #found > 0)
     rsChk:SetShown(readable)
     local lines = {}
     if s.gl and (s.gm2 or s.data) then
-      lines[#lines + 1] = "|cffffb347GatherLite and GatherMate2 overlap and can interfere with each other. Consider disabling GatherMate2 in the AddOns list. Grand Compass HUD keeps its own merged copy, so nothing is lost.|r"
-    elseif not s.gl then
-      lines[#lines + 1] = "|cffffb347GatherLite is the recommended source for herbs, ore and chests. GatherMate2 with GatherMate2_Data also works, but has no chests.|r"
-    else
-      lines[#lines + 1] = "|cff66e666GatherLite covers everything Grand Compass HUD needs for gathering.|r"
+      lines[#lines + 1] = "|cffffb347GatherLite and GatherMate2 overlap and can interfere with each other. Consider disabling GatherMate2 in the AddOns list.|r"
     end
     note:SetText(table.concat(lines, "\n"))
     local g = s.own
     if g then
-      own:SetText(format("Own copy: %d herbs, %d ore, %d chests (%s)", g.counts.herb, g.counts.ore, g.counts.box, g.at)); own:SetTextColor(0.4, 0.9, 0.4)
+      own:SetText(format("Refreshed extras: %d herbs, %d ore, %d chests (%s)", g.counts.herb, g.counts.ore, g.counts.box, g.at)); own:SetTextColor(0.4, 0.9, 0.4)
     else
-      own:SetText("No copy yet. Press Refresh Gathering Data once GatherLite or GatherMate2 is found."); own:SetTextColor(1, 0.7, 0.3)
+      own:SetText("No extras added. Refresh Gathering Data is optional."); own:SetTextColor(0.65, 0.65, 0.65)
     end
     if s.gm2 or s.gl then importBtn:Enable() else importBtn:Disable() end
     local label = KIND_CYCLE[1][2]

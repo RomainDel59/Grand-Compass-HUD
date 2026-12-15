@@ -339,9 +339,9 @@ local function AddVignettes(pm)
 end
 
 -- Gathering nodes ------------------------------------------------------------------------------------------------
--- Herbs, ore and chests. Grand Compass HUD keeps its own copy of the node data (db.gdata), filled by the Import button from whatever is
--- installed: GatherMate2 (+ its GatherMate2_Data addon) and GatherLite. Once imported, the other addons are no longer needed.
--- Until then the installed addons are read directly. Of all the nodes, only the nearest of each kind shows on the bar, plus
+-- Herbs, ore and chests. Grand Compass HUD ships its own node data (ns.NodeData, NodeData.lua, made from GatherLite's data on release day).
+-- The Refresh Gathering Data button adds whatever GatherMate2 (+ its GatherMate2_Data addon) and GatherLite hold beyond that to a saved
+-- copy (db.gdata). Of all the nodes, only the nearest of each kind shows on the bar, plus
 -- one "Next Node" pointer that walks you from node to node (nodes you reach or skip are left out for a while).
 local KINDS = { "herb", "ore", "box" }
 local GM_TYPES = { ["Herb Gathering"] = "herb", Mining = "ore", Treasure = "box" }
@@ -382,18 +382,15 @@ local function GL()
   local g = _G.GatherLite
   return (Loaded("GatherLite") and type(g) == "table" and g.GetNodesForMap) and g or nil
 end
--- Which sources exist right now, and what Grand Compass HUD's own copy holds (the marker menu shows both).
+-- Which sources exist right now, what ships with Grand Compass HUD, and what the player's own refresh added (the marker menu shows all three).
 function ns.GatherSources()
-  local g = ns.db and ns.db.gdata
-  return { gm2 = GM2() ~= nil, data = DataAddonUsable(), gl = GL() ~= nil, own = g, }
+  return { gm2 = GM2() ~= nil, data = DataAddonUsable(), gl = GL() ~= nil, built = ns.NodeData, own = ns.db and ns.db.gdata }
 end
 
 -- A string of the settings and data version that decide which gathering nodes exist, so a rebuild can tell when it must re-read them.
 local function Sig(db)
   local g = db.gdata
-  return table.concat({ tostring(db.mk_gm2 ~= false), tostring(db.mk_gm2data ~= false), tostring(db.mk_gl ~= false),
-    tostring(db.mk_gmFilter ~= false), tostring(On("herb") and true), tostring(On("ore") and true), tostring(On("box") and true),
-    g and tostring(g.at) or "-" }, ":")
+  return table.concat({ tostring(On("herb") and true), tostring(On("ore") and true), tostring(On("box") and true), g and tostring(g.at) or "-" }, ":")
 end
 
 -- Packs a map position into one integer key (4 decimals each), used to identify a node.
@@ -428,61 +425,15 @@ local function GatherList(pm)
     t.x, t.y, t.label, t.sub, t.group, t.gather = x, y, label, src, "gm:" .. kind, true
     list[#list + 1] = t
   end
-  local own = db.gdata
-  if own and own.kinds then
-    -- Grand Compass HUD's own copy, made by the Import button
-    for _, kind in ipairs(KINDS) do
-      local z = On(kind) and own.kinds[kind] and own.kinds[kind][pm]
-      if z then
-        for i = 1, #z.c do
-          local x, y = Decode(z.c[i])
-          add(kind, z.c[i], x, y, own.names[z.n[i]], "Grand Compass HUD data")
-        end
-      end
-    end
-  else
-    -- Not imported yet: read the installed addons directly
-    local useFilter = db.mk_gmFilter ~= false
-    local gm = GM2()
-    if gm then
-      local function pull(typeName, kind, tbl, src)
-        if not tbl then return end
-        local f = useFilter and gm.db and gm.db.profile and gm.db.profile.filter and gm.db.profile.filter[typeName]
-        for coord, id in pairs(tbl) do
-          if not f or f[id] then
-            local x, y = gm:DecodeLoc(coord)
-            add(kind, coord, x, y, gm:GetNameForNode(typeName, id), src)
-          end
-        end
-      end
-      for typeName, kind in pairs(GM_TYPES) do
-        if On(kind) then
-          if db.mk_gm2 ~= false then pull(typeName, kind, gm.gmdbs[typeName][pm], "GatherMate2") end
-          if GM_RAW[typeName] and db.mk_gm2data ~= false and DataAddonUsable() then
-            if not Loaded("GatherMate2_Data") and not gmCache.triedData then
-              gmCache.triedData = true
-              pcall(C_AddOns.LoadAddOn, "GatherMate2_Data")   -- load on demand; its tables are only read
-            end
-            local raw = _G[GM_RAW[typeName]]
-            pull(typeName, kind, type(raw) == "table" and raw[pm] or nil, "GatherMate2 data")
-          end
-        end
-      end
-    end
-    local gl = GL()
-    if gl and db.mk_gl ~= false then
-      for typeName, kind in pairs(GL_KINDS) do
-        if On(kind) then
-          local nodes = Try(gl.GetNodesForMap, gl, typeName, pm)
-          if type(nodes) == "table" then
-            for i = 1, #nodes do
-              local n = nodes[i]
-              if type(n) == "table" and Num(n.posX) and Num(n.posY) then
-                local obj = n.object and Try(gl.GetNodeObject, gl, n.object)
-                local name = type(obj) == "table" and Pretty(obj.name) or nil
-                add(kind, Encode(n.posX, n.posY), n.posX, n.posY, name, "GatherLite")
-              end
-            end
+  -- The data that ships with Grand Compass HUD first, then whatever a refresh added to the player's own copy.
+  for _, set in ipairs({ ns.NodeData or false, db.gdata or false }) do
+    if set and set.kinds then
+      for _, kind in ipairs(KINDS) do
+        local z = On(kind) and set.kinds[kind] and set.kinds[kind][pm]
+        if z then
+          for i = 1, #z.c do
+            local x, y = Decode(z.c[i])
+            add(kind, z.c[i], x, y, set.names[z.n[i]], "Grand Compass HUD data")
           end
         end
       end
@@ -493,9 +444,9 @@ local function GatherList(pm)
 end
 
 -- The import ------------------------------------------------------------------------------------------------------
--- Copies every herb, ore and chest node from the installed addons into Grand Compass HUD's own saved data. Nodes of different sources
--- that sit within about 8 yards of each other count as one (the first source wins, GatherMate2 before GatherLite).
--- Returns a one-line summary per source, and stores the result in db.gdata.
+-- Copies the herb, ore and chest nodes the installed addons hold beyond the data that ships with Grand Compass HUD into the player's own
+-- saved data (db.gdata). Nodes of different sources that sit within about 8 yards of each other count as one (the shipped data first, then
+-- GatherMate2, then GatherLite). Returns a one-line summary per source.
 function ns.ImportGatherData()
   local db = ns.db
   if not db then return { "Grand Compass HUD is not ready." } end
@@ -521,7 +472,7 @@ function ns.ImportGatherData()
     end
     return c
   end
-  local function add(kind, pm, x, y, name)
+  local function add(kind, pm, x, y, name, seed)
     if not (Num(pm) and Num(x) and Num(y)) or x <= 0 or y <= 0 or x >= 1 or y >= 1 then return false end
     if kind ~= "box" and IsCity(pm) then skippedCity = skippedCity + 1; return false end
     local gk = kind .. pm
@@ -541,6 +492,7 @@ function ns.ImportGatherData()
     local ck = cx * 4096 + cy
     local cell = g[ck]; if not cell then cell = {}; g[ck] = cell end
     cell[#cell + 1], cell[#cell + 2] = x, y
+    if seed then return true end   -- the shipped data only marks its spots, so the saved copy holds just what is new
     local zs = data.kinds[kind]
     local z = zs[pm]; if not z then z = { c = {}, n = {} }; zs[pm] = z end
     z.c[#z.c + 1] = Encode(x, y); z.n[#z.n + 1] = nid(name)
@@ -548,6 +500,14 @@ function ns.ImportGatherData()
     return true
   end
   local report = {}
+  for kind, zones in pairs(ns.NodeData and ns.NodeData.kinds or {}) do
+    for pm, z in pairs(zones) do
+      for i = 1, #z.c do
+        local x, y = Decode(z.c[i])
+        add(kind, pm, x, y, nil, true)
+      end
+    end
+  end
   -- A refresh only ever adds: everything Grand Compass HUD already holds is carried over first, so a source that returns nothing right now
   -- (an addon turned off, a tracking type switched off in GatherLite) can never wipe out what an earlier import found.
   local old = db.gdata
@@ -565,7 +525,7 @@ function ns.ImportGatherData()
         end
       end
     end
-    if kept > 0 then report[#report + 1] = format("Kept the %d nodes Grand Compass HUD already had.", kept) end
+    if kept > 0 then report[#report + 1] = format("Kept the %d extra nodes an earlier refresh added.", kept) end
   end
   local gm = GM2()
   if gm then
@@ -655,13 +615,13 @@ function ns.ImportGatherData()
   if skippedCity > 0 then report[#report + 1] = format("Skipped %d herb and ore points that were placed inside cities.", skippedCity) end
   local total = data.counts.herb + data.counts.ore + data.counts.box
   if total == 0 then
-    report[#report + 1] = "Nothing was imported. Your existing Grand Compass HUD data was left as it was."
+    report[#report + 1] = "Nothing new: the installed addons hold no nodes beyond the data that ships with Grand Compass HUD."
     return report
   end
   db.gdata = data
   gmCache.sig = nil
   needRebuild, forceRebuild = true, true
-  report[#report + 1] = format("Grand Compass HUD now holds %d herbs, %d ore and %d chests.", data.counts.herb, data.counts.ore, data.counts.box)
+  report[#report + 1] = format("Added %d herbs, %d ore and %d chests beyond the data that ships with Grand Compass HUD.", data.counts.herb, data.counts.ore, data.counts.box)
   data.report = table.concat(report, "\n")
   return report
 end
@@ -671,7 +631,7 @@ function ns.ImportGatherDataSafe()
   if ok and type(res) == "table" then return res end
   return { "Import failed: " .. tostring(res) }
 end
--- Deletes Grand Compass HUD's imported copy of the herb, ore and chest data (the other addons' own data is never touched) and clears the bar.
+-- Deletes the extra nodes a refresh added (the data that ships with Grand Compass HUD and the other addons' own data are never touched).
 -- Nothing imports by itself: the setup tour (/gcompass install) and the Refresh Gathering Data button are the only ways in.
 function ns.ClearGatherData()
   if not ns.db then return end

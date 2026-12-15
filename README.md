@@ -15,7 +15,7 @@ Download the Grand Compass HUD zip.
 ## Use
 
 - `/gcompass` opens settings. `/gcompass unlock`, `/gcompass lock`, `/gcompass center` and `/gcompass reset` do what they say.
-- `/gcompass install` asks first, then resets every setting and the imported gathering data and runs the setup tour as on a first install: themes, what to show, gathering and rare data (the import happens there, only when you press the button), and fading. It also opens by itself the first time.
+- `/gcompass install` asks first, then resets every setting and the gathering data you refreshed, and runs the setup tour as on a first install: themes, what to show, gathering and rare data (the optional refresh happens there, only when you press the button), and fading. It also opens by itself the first time.
 - Right-click the bar for the quick menu (markers, unlock, center). Data Sources at its bottom holds the walking route addon choice and Copy URL buttons for the recommended addons.
 - `/gcompass debug` collects diagnostic reports into one copyable window, useful when reporting a problem.
 
@@ -35,15 +35,13 @@ bar focuses that quest. Questie options are in the right-click menu. Without Que
 
 ## Gathering and rare data
 
-Grand Compass HUD reads gathering data from other addons you already have and never changes them.
-
-- **GatherLite** (recommended) supplies herb, ore and chest positions. **GatherMate2** with GatherMate2_Data also works for herbs and ore. Grand Compass HUD keeps its own imported copy, and having both on is not needed, so you may want to turn GatherMate2 off.
+Herb, ore and chest positions are built into Grand Compass HUD, current as of the release date (about 12,000 herbs, 6,700 ore and 2,600 chests), so nothing else is needed. The data comes from GatherLite and is credited below. The optional **Refresh Gathering Data** button saves any nodes that an installed **GatherLite** or **GatherMate2** (with GatherMate2_Data) holds beyond that, such as ones you found yourself, and never changes those addons. Each release ships a fresh copy of the data.
 - **Rare NPCs** are built into Grand Compass HUD (about 420 rares with spawn points and patrol paths), so nothing else is needed. Grand Compass HUD records your rare kills itself and hides those rares for 30 minutes. **RareScanner** is not needed; its kill records are honored too when it is installed.
 - The Next Node pointer leads you to the nearest unvisited node, and Highlight Node lights up the real object when you arrive. It adjusts a few game targeting settings and gives them back when switched off.
 
 ## Credits
 
-The rare NPC data in `RareData.lua` is merged from the RareScanner addon (spawn points and patrol paths) and the Questie database (names, levels and additional spawns). Thanks to their authors and contributors.
+The herb, ore and chest data in `NodeData.lua` comes from GatherLite by Wuild (GPL-3.0-or-later). The rare NPC data in `RareData.lua` is merged from the RareScanner addon (spawn points and patrol paths) and the Questie database (names, levels and additional spawns). Thanks to their authors and contributors.
 
 ## Status
 

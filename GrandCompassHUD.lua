@@ -44,7 +44,7 @@ ns.defaults = {
   mk_objectives = true,    -- quest objectives and turn-ins on this map
   mk_givers = false,       -- quests you can pick up
   mk_rares = false, mk_treasures = false,
-  mk_corpse = true, mk_gm2 = true, mk_gm2data = true, mk_gl = true, mk_gmFilter = true, mk_gnext = true, mk_gnextOnly = true, mk_switchToast = true, mk_partySmooth = true,        -- your corpse, while you are a ghost
+  mk_corpse = true, mk_gnext = true, mk_gnextOnly = true, mk_switchToast = true, mk_partySmooth = true,        -- your corpse, while you are a ghost
   -- Fading (see Fade.lua). Off by default; these are not part of a theme.
   fadeOn = false,          -- fade the bar out when none of the "show when" situations apply
   fadeCombat = false, fadeMap = true, fadeMouse = true, fadeRun = true, fadeAuto = false, fadeDead = true,   -- when to show it
@@ -1265,6 +1265,7 @@ local OBSOLETE = {   -- settings that no longer exist
   "textOutline", "numbersReset", "outlineReset", "xpFlip", "xpHeight", "xpTicks", "xpBackfill",
   "mk_outline", "mk_outlineColor", "mk_shadow", "fadeMoving", "mk_nav", "mk_navMap", "mk_world", "followRoads", "roadDetour",
   "t_layer", "t_partyScale", "t_icons", "t_iconsB", "t_nodeFx", "t_nodeStats",
+  "mk_gm2", "mk_gm2data", "mk_gl", "mk_gmFilter",
 }
 local FILL_STYLES = { fadeCenter = true, fadeBottom = true, fadeTop = true, band = true, full = true }
 

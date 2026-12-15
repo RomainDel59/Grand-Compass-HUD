@@ -19,7 +19,7 @@ A compass bar addon for World of Warcraft Forever (Interface 16001). Single auth
 
 ## Where things live
 
-Load order is in `GrandCompassHUD.toc`: `GrandCompassHUD.lua`, `Themes.lua`, `RareData.lua`, `Path.lua`, `Markers.lua`, `Highlight.lua`, `Fade.lua`, `EditMode.lua`, `Tooltip.lua`, `Settings.lua`, `Install.lua`.
+Load order is in `GrandCompassHUD.toc`: `GrandCompassHUD.lua`, `Themes.lua`, `RareData.lua`, `NodeData.lua`, `Path.lua`, `Markers.lua`, `Highlight.lua`, `Fade.lua`, `EditMode.lua`, `Tooltip.lua`, `Settings.lua`, `Install.lua`.
 
 - `GrandCompassHUD.lua`: bar, compass, XP fill and tooltip hook, defaults (`ns.defaults`), saved-variable migration, `ns.Reset`, slash commands, default Blizzard XP bar hiding.
 - `Themes.lua`: built-in themes, Daylight, theme keys, apply/match/save.
@@ -31,6 +31,7 @@ Load order is in `GrandCompassHUD.toc`: `GrandCompassHUD.lua`, `Themes.lua`, `Ra
 - `Tooltip.lua`: Grand Compass HUD's own XP tooltip.
 - `Settings.lua`: settings page, marker menu, shared widgets (`ns.UI`).
 - `Install.lua`: setup tour.
+- `NodeData.lua`: generated herb, ore and chest table (`ns.NodeData`, same layout as `db.gdata`), made from the installed GatherLite by `tools/make_nodedata.py` before each release. Do not edit by hand. `db.gdata` holds only the extra nodes the Refresh Gathering Data button added.
 - `RareData.lua`: generated rare NPC table (`ns.RareData[uiMapID][npcID] = {level, name, {x,y,...}}`, coordinates are map percent x 100). Do not edit by hand.
 - Never call the game's own UI functions (for example status bar managers) from addon code: it taints the game's code and blocks protected actions such as Edit Mode.
 
@@ -49,7 +50,7 @@ Load order is in `GrandCompassHUD.toc`: `GrandCompassHUD.lua`, `Themes.lua`, `Ra
 
 - Every control has a tooltip, and the tooltip says exactly what the control does, including side effects and what it depends on.
 - When a feature has no data behind it, say so on the control (orange label and explanation).
-- Nothing imports data automatically. Imports happen from the setup tour or an explicit button.
+- Nothing imports data automatically. Refreshing from installed addons happens from the setup tour or an explicit button. The data that ships with the addon needs no import.
 - Only these commands are public: `/gcompass`, `unlock`, `lock`, `center`, `reset`, `install`. `/gcompass debug` stays hidden and out of the menus.
 - Design for a premium feel: consistent spacing, no overlapping text, equal heights for side-by-side panels, smooth fades.
 - Default settings are chosen for new users. Existing preferences are respected on update, except where a release deliberately resets them.

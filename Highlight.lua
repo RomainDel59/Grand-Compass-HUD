@@ -86,18 +86,20 @@ local function Detecting() return Enabled() and SoftOn() end
 -- What an object is ------------------------------------------------------------------------------------
 
 local nameKinds, namesAt
--- Builds the object-name to kind lookup from the imported gathering data.
+-- Builds the object-name to kind lookup from the node data that ships with Grand Compass HUD and the player's own refreshed copy.
 local function BuildNames()
   local g = ns.db and ns.db.gdata
   local stamp = g and g.at or "-"
   if nameKinds and namesAt == stamp then return end
   nameKinds, namesAt = {}, stamp
-  if g and g.kinds and g.names then
-    for _, kind in ipairs({ "herb", "ore", "box" }) do
-      for _, z in pairs(g.kinds[kind] or {}) do
-        for i = 1, #z.n do
-          local nm = g.names[z.n[i]]
-          if nm then nameKinds[lower(nm)] = kind end
+  for _, set in ipairs({ ns.NodeData or false, g or false }) do
+    if set and set.kinds and set.names then
+      for _, kind in ipairs({ "herb", "ore", "box" }) do
+        for _, z in pairs(set.kinds[kind] or {}) do
+          for i = 1, #z.n do
+            local nm = set.names[z.n[i]]
+            if nm then nameKinds[lower(nm)] = kind end
+          end
         end
       end
     end
