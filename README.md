@@ -43,7 +43,7 @@ Grand Compass HUD reads gathering data from other addons you already have and ne
 
 ## Credits
 
-The rare NPC data in `RareData.lua` is merged from the RareScanner addon (spawn points and patrol paths) and the Questie database (names, levels and additional spawns). Both projects gave permission for their data to be included. Thanks to their authors and contributors.
+The rare NPC data in `RareData.lua` is merged from the RareScanner addon (spawn points and patrol paths) and the Questie database (names, levels and additional spawns). Thanks to their authors and contributors.
 
 ## Status
 
