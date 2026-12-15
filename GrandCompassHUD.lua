@@ -38,13 +38,13 @@ ns.defaults = {
   xpFillMode = "left",         -- "left" (left to right), "edges" (both edges inward) or "center" (middle outward)
   xpFillStyle = "fadeCenter",  -- "fadeCenter", "fadeBottom", "fadeTop", "band" or "full"
   xpFillStrength = 0.30,       -- opacity multiplier for the wash and its leading edge
-  xpWave = true,               -- the leading edge ripples like liquid; /chud xpwave turns it off and on
+  xpWave = true,               -- the leading edge ripples like liquid; /gcompass xpwave turns it off and on
   -- Markers (the menu that opens when you click the compass)
   mk_tracked = true,       -- tracked quest / waypoint
   mk_objectives = true,    -- quest objectives and turn-ins on this map
   mk_givers = false,       -- quests you can pick up
   mk_rares = false, mk_treasures = false,
-  mk_corpse = true, mk_gm2 = true, mk_gm2data = true, mk_gl = true, mk_gmFilter = true, mk_gnext = true, mk_gnextOnly = true, mk_switchToast = true, mk_nav = false, mk_navMap = false, mk_partySmooth = true,        -- your corpse, while you are a ghost
+  mk_corpse = true, mk_gm2 = true, mk_gm2data = true, mk_gl = true, mk_gmFilter = true, mk_gnext = true, mk_gnextOnly = true, mk_switchToast = true, mk_partySmooth = true,        -- your corpse, while you are a ghost
   -- Fading (see Fade.lua). Off by default; these are not part of a theme.
   fadeOn = false,          -- fade the bar out when none of the "show when" situations apply
   fadeCombat = false, fadeMap = true, fadeMouse = true, fadeRun = true, fadeAuto = false, fadeDead = true,   -- when to show it
@@ -53,14 +53,8 @@ ns.defaults = {
   fadeAlpha = 0,           -- opacity while faded out
   mk_party = true,         -- party members (names show only when icons are outside the bar)
   mk_partyLimit = false,   -- true = party members obey Max Distance; false = shown at any distance (they still shrink with distance)
-  -- Feature switches on the Tests panel of the right-click menu (new things that can be tried and turned off quickly):
-  t_layer = true,          -- icons are layered by importance (Next Node, party, quests, rares, nodes), nearer on top
-  t_partyScale = true,     -- party icons shrink with distance over 300 yards instead of staying full size
+  -- Marker style:
   t_partyColor = true,     -- party icons take their class color
-  t_iconsB = false,        -- with t_icons: the bold-silhouette style (media\iconb_*.tga) instead of the ring style
-  t_icons = false,         -- CHUD's own icon set (Interface\AddOns\CHUD\media\icon_*.tga) instead of the game's icons
-  t_nodeFx = true,         -- a short effect when you gather a node CHUD did not know
-  t_nodeStats = false,     -- prints how far the nearest known node was each time you gather (for tuning the match distance)
   mk_herbs = false, mk_ore = false, mk_containers = false,   -- recorded gathering spots
   mk_distance = true,      -- distance under the tracked marker
   mk_size = 16, mk_range = 800,
@@ -68,7 +62,7 @@ ns.defaults = {
   mk_qRange = 1200,        -- yards: Questie icons farther than this are hidden (the focused quest ignores it)
   mk_qFocusOnly = false,   -- show Questie icons only for the focused quest
   mk_areaGlow = true,      -- the focused quest's icon glows while you are inside that quest's area (if the client reports it)
-  mk_everyFrame = true,    -- hidden tuning (/chud navtune, also the Path tuning button in Experiments): re-aim close-up icons on every frame instead of at mk_rate
+  mk_everyFrame = true,    -- hidden tuning: re-aim close-up icons on every frame instead of at mk_rate
   mk_rate = 40,            -- updates per second for close-up icons while you move (higher = smoother, a little more CPU)
   mk_giverRange = 300,     -- yards over which quest giver icons shrink and fade
   mk_objRange = 300,       -- yards over which quest objective icons shrink and fade
@@ -78,7 +72,9 @@ ns.defaults = {
   mk_shadowAlpha = 0.6, mk_shadowDist = 1.5,   -- icon drop shadow: opacity (0 = off) and distance in pixels
   mk_native = true,                             -- true = keep the game's own icon colors instead of tinting them with mk_color (the default)
   nodes = {},              -- recorded gathering spots: nodes[kind][mapID] = { {x, y, name}, ... }
-  hideBlizzXP = true,   -- hide the default Blizzard XP bar, since CHUD has its own (not part of themes or the group resets)
+  hideBlizzXP = true,   -- hide the default Blizzard XP bar, since Grand Compass HUD has its own (not part of themes or the group resets)
+  pathProvider = "auto",   -- walking route addon: auto, gn, spf, pathlab or off (Path.lua)
+  pathWarn = true,         -- print a warning at login when more than one route addon is switched on
   rightClickMenu = true,   -- right-click the bar to open the marker/quick menu (it holds unlock, center and every marker option)
   glitchFx = true,     -- glitch/"broken HUD" effect in dungeons; off = plain fade
   optimize = true,     -- low-CPU rendering (skips redundant updates)
@@ -93,7 +89,7 @@ local function Copy(v)
 end
 ns.Copy = Copy
 
--- Self-profiler. /chud debug perf starts timing; run it again to print, for each wrapped function, how many
+-- Self-profiler. /gcompass debug perf starts timing; run it again to print, for each wrapped function, how many
 -- times it ran and the time it took. Wrapped functions cost one boolean check while profiling is off.
 local perf = { on = false, t0 = 0, rows = {} }
 -- Wraps fn so its calls and time are counted for the performance report; returns the wrapped function.
@@ -113,12 +109,12 @@ function ns.PerfToggle()
   if not perf.on then
     for _, r in ipairs(perf.rows) do r.calls, r.ms = 0, 0 end
     perf.on, perf.t0 = true, GetTime()
-    print("CHUD: profiling started. Play normally for a minute, then run /chud debug perf again.")
+    print("Grand Compass HUD: profiling started. Play normally for a minute, then run /gcompass debug perf again.")
     return
   end
   perf.on = false
   local secs = math.max(1, GetTime() - perf.t0)
-  print(format("CHUD: results over %.0f seconds (time is only what CHUD's own code used)", secs))
+  print(format("Grand Compass HUD: results over %.0f seconds (time is only what Grand Compass HUD's own code used)", secs))
   for _, r in ipairs(perf.rows) do
     if r.calls > 0 then
       print(format("  %-12s %6d calls  %7.1f ms total  %.4f ms/call  %.3f ms/sec", r.name, r.calls, r.ms, r.ms / r.calls, r.ms / secs))
@@ -127,7 +123,7 @@ function ns.PerfToggle()
   collectgarbage("collect")
   if UpdateAddOnMemoryUsage then
     UpdateAddOnMemoryUsage()
-    print(format("  memory after a garbage collection: %.0f KB", GetAddOnMemoryUsage("CHUD")))
+    print(format("  memory after a garbage collection: %.0f KB", GetAddOnMemoryUsage("Grand Compass HUD")))
   end
 end
 
@@ -135,7 +131,7 @@ local db
 local floor, abs, min, deg = math.floor, math.abs, math.min, math.deg
 
 -- Frames ---------------------------------------------------------------------
-local root = CreateFrame("Frame", "CHUDFrame", UIParent)
+local root = CreateFrame("Frame", "GCHFrame", UIParent)
 root:SetFrameStrata("MEDIUM")
 root:SetClampedToScreen(true)
 root:SetMovable(true)
@@ -170,7 +166,7 @@ local bgLin, bgLout, bgRin, bgRout = NewBG(), NewBG(), NewBG(), NewBG()
 -- lines fade out with the background. Static, so they cost nothing per frame.
 local function NewScan()
   local t = strip:CreateTexture(nil, "BACKGROUND", nil, 1)
-  t:SetTexture("Interface\\AddOns\\CHUD\\media\\scan.tga", "REPEAT", "REPEAT")
+  t:SetTexture("Interface\\AddOns\\GrandCompassHUD\\media\\scan.tga", "REPEAT", "REPEAT")
   return t
 end
 local scanPieces = { { NewScan(), bgLin }, { NewScan(), bgRin }, { NewScan(), bgLout }, { NewScan(), bgRout } }
@@ -197,6 +193,19 @@ ns.contentTop = contentTop   -- marker icons live here, above the letters and nu
 
 local unlockTint = overlay:CreateTexture(nil, "BACKGROUND")
 unlockTint:SetAllPoints(); unlockTint:SetColorTexture(0.2, 1, 0.2, 0.18); unlockTint:Hide()
+
+-- Edit mode outline: a 2 px green frame just outside the bar while it is unlocked, so its exact edges are visible when positioning it.
+local EDIT_OUTLINE = 2
+local editEdges = {}
+for i = 1, 4 do
+  local e = overlay:CreateTexture(nil, "BORDER")
+  e:SetColorTexture(0.2, 1, 0.2, 0.9); e:Hide()
+  editEdges[i] = e
+end
+editEdges[1]:SetPoint("BOTTOMLEFT", overlay, "TOPLEFT", -EDIT_OUTLINE, 0); editEdges[1]:SetPoint("BOTTOMRIGHT", overlay, "TOPRIGHT", EDIT_OUTLINE, 0); editEdges[1]:SetHeight(EDIT_OUTLINE)       -- top
+editEdges[2]:SetPoint("TOPLEFT", overlay, "BOTTOMLEFT", -EDIT_OUTLINE, 0); editEdges[2]:SetPoint("TOPRIGHT", overlay, "BOTTOMRIGHT", EDIT_OUTLINE, 0); editEdges[2]:SetHeight(EDIT_OUTLINE)    -- bottom
+editEdges[3]:SetPoint("TOPRIGHT", overlay, "TOPLEFT", 0, 0); editEdges[3]:SetPoint("BOTTOMRIGHT", overlay, "BOTTOMLEFT", 0, 0); editEdges[3]:SetWidth(EDIT_OUTLINE)                          -- left
+editEdges[4]:SetPoint("TOPLEFT", overlay, "TOPRIGHT", 0, 0); editEdges[4]:SetPoint("BOTTOMLEFT", overlay, "BOTTOMRIGHT", 0, 0); editEdges[4]:SetWidth(EDIT_OUTLINE)                           -- right
 
 local marker = contentTop:CreateTexture(nil, "ARTWORK")
 marker:SetWidth(2); marker:SetPoint("TOP"); marker:SetPoint("BOTTOM")
@@ -460,7 +469,7 @@ end
 
 -- The wave driver: about 30 times a second each slice of the leading edge is moved a little sideways by two sine waves
 -- (one slow, one quick), so the edge ripples like the surface of a liquid. Nothing runs while the XP fill is hidden.
--- To remove the effect, delete this block and the waveState lines above (or run /chud xpwave to turn it off).
+-- To remove the effect, delete this block and the waveState lines above (or run /gcompass xpwave to turn it off).
 local waveAcc, waveT = 0, 0
 local waveFrame = CreateFrame("Frame")
 waveFrame:SetScript("OnUpdate", function(_, dt)
@@ -561,7 +570,7 @@ end)
 
 local lastLevel, lastXP
 
--- /chud debug xpdemo: fills the XP bar from 0 to 100% over 10 seconds (pulsing every 10%) so themes can be
+-- /gcompass debug xpdemo: fills the XP bar from 0 to 100% over 10 seconds (pulsing every 10%) so themes can be
 -- checked without earning XP. Real XP is untouched; the display returns to normal afterwards.
 local demoFrame = CreateFrame("Frame")
 demoFrame:Hide()
@@ -579,7 +588,7 @@ end)
 -- Runs a short fake XP gain to preview the XP bar effects.
 function ns.XPDemo()
   if not db then return end
-  if not db.xpBar then print("CHUD: turn on the XP bar first (XP Bar + Hover Tooltip)."); return end
+  if not db.xpBar then print("Grand Compass HUD: turn on the XP bar first (XP Bar + Hover Tooltip)."); return end
   xpDemo = { t = 0, nextPulse = 0.1 }
   demoFrame:Show()
 end
@@ -594,7 +603,7 @@ local function NoteKillXP(msg)
   if type(msg) ~= "string" then return end
   if not killPattern then
     local fmt = COMBATLOG_XPGAIN_FIRSTPERSON or "%s dies, you gain %d experience."
-    killPattern = "^" .. fmt:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%%%s", "(.+)"):gsub("%%%%d", "(%%d+)")
+    killPattern = "^" .. fmt:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
   end
   local who, xp = msg:match(killPattern)
   xp = tonumber(xp)
@@ -882,10 +891,10 @@ function ns.Debug()
   local secret = issecretvalue and issecretvalue(f)
   local shown = secret and "SECRET" or ((type(f) == "number") and format("%.3f", f) or tostring(f))
   local inInstance, itype = IsInInstance()
-  print("CHUD debug: facing =", shown, "(" .. type(f) .. ")", "| instance:", tostring(inInstance), tostring(itype),
+  print("Grand Compass HUD debug: facing =", shown, "(" .. type(f) .. ")", "| instance:", tostring(inInstance), tostring(itype),
     "| disabled:", tostring(disabledMsg))
   local level, cur, mx, isMax = XPInfo()
-  print("CHUD debug: xp", cur, "/", mx, "level", level, "| max level:", tostring(isMax), "| tracked:", tostring(lastXP),
+  print("Grand Compass HUD debug: xp", cur, "/", mx, "level", level, "| max level:", tostring(isMax), "| tracked:", tostring(lastXP),
     "level", tostring(lastLevel), "| pulse on:", tostring(db.xpPulse), "bar on:", tostring(db.xpBar),
     "| pulsing:", tostring(pulseFrame:IsShown()))
 end
@@ -899,7 +908,7 @@ local Layout   -- forward declaration; defined below. Apply calls it directly (s
 -- Default Blizzard XP bar -------------------------------------------------------------------
 -- Frame names differ between client versions, so every known name is tried and missing ones are
 -- skipped. The wider status-tracking container also holds the reputation bar, so it is only used
--- when no XP-specific frame exists. Frames CHUD hides are remembered so that showing the bar again
+-- when no XP-specific frame exists. Frames Grand Compass HUD hides are remembered so that showing the bar again
 -- restores exactly those and nothing else.
 local BLIZZ_XP_FRAMES = { "MainMenuExpBar", "MainStatusTrackingBarContainer" }
 local BLIZZ_XP_FALLBACK = { "StatusTrackingBarManager" }
@@ -1083,6 +1092,7 @@ function ns.Apply()
   if ns.MarkersStyle then ns.MarkersStyle() end   -- icon size/colors may have changed (settings or theme)
   root:EnableMouse(true)   -- right-click opens the marker menu; the XP strip has its own hover frame
   unlockTint:SetShown(not db.locked)
+  for i = 1, 4 do editEdges[i]:SetShown(not db.locked) end
   -- Apply clears anchors above, so re-layout right now. Waiting for the next OnUpdate
   -- can let one frame render with no anchors, which shows up as flicker while dragging sliders.
   ns.UpdateEdges(); ns.UpdateXP()
@@ -1196,9 +1206,9 @@ end)
 
 -- XP tooltip -------------------------------------------------------------------
 local hovered = false
--- Shows CHUD's own tooltip for the bar, or the game's tooltip when that is switched off.
+-- Shows Grand Compass HUD's own tooltip for the bar, or the game's tooltip when that is switched off.
 local function ShowTooltip()
-  -- CHUD's own tooltip (see Tooltip.lua); if it is switched off or fails for any reason, the game's tooltip below is used.
+  -- Grand Compass HUD's own tooltip (see Tooltip.lua); if it is switched off or fails for any reason, the game's tooltip below is used.
   if db.tipStyle ~= false and ns.TipShow then
     local d = { drag = not db.locked }
     if db.xpBar then
@@ -1253,7 +1263,8 @@ local SCHEMA = 5
 local SETUP_VERSION = "1.0"   -- saved data from before this release is cleared once at load (see ADDON_LOADED); raise it to force that again
 local OBSOLETE = {   -- settings that no longer exist
   "textOutline", "numbersReset", "outlineReset", "xpFlip", "xpHeight", "xpTicks", "xpBackfill",
-  "mk_outline", "mk_outlineColor", "mk_shadow", "fadeMoving",
+  "mk_outline", "mk_outlineColor", "mk_shadow", "fadeMoving", "mk_nav", "mk_navMap", "mk_world", "followRoads", "roadDetour",
+  "t_layer", "t_partyScale", "t_icons", "t_iconsB", "t_nodeFx", "t_nodeStats",
 }
 local FILL_STYLES = { fadeCenter = true, fadeBottom = true, fadeTop = true, band = true, full = true }
 
@@ -1275,10 +1286,11 @@ function ns.MigrateSavedVariables(d)
     if d.mk_range == 500 then d.mk_range = 800 end
     if d.mk_qRange == 600 then d.mk_qRange = 1200 end
   end
-  -- Schema 5: Path Guidance and its minimap path are experiments (off unless the player turns them on in Experiments), and marker icons
-  -- keep the game's own colors by default. Saves from before this are moved to those defaults once; later changes are kept.
-  if (d.schema or 0) < 5 then
-    d.mk_nav, d.mk_navMap, d.mk_native = false, false, true
+  -- Schema 5: marker icons keep the game's own colors by default. Saves from before this are moved there once; later changes are kept.
+  if (d.schema or 0) < 5 then d.mk_native = true end
+  -- The built-in walking engine was removed; its tuning values (nv_ keys) go with it.
+  for k in pairs(d) do
+    if type(k) == "string" and k:sub(1, 3) == "nv_" then d[k] = nil end
   end
   d.schema = SCHEMA
 end
@@ -1296,11 +1308,11 @@ pcall(ev.RegisterEvent, ev, "ADDON_ACTION_BLOCKED")     -- the game tells us whe
 pcall(ev.RegisterEvent, ev, "ADDON_ACTION_FORBIDDEN")
 ev:SetScript("OnEvent", function(_, event, name, ...)
   if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
-    if name == "CHUD" then
+    if name == "Grand Compass HUD" then
       local fn = ...
-      local text = "The game blocked CHUD from calling " .. tostring(fn) .. " (" .. event .. "). " .. (debugstack and debugstack(3, 6, 0) or "")
-      print("|cffd9bf4dCHUD:|r |cffffb347" .. text .. "|r")
-      if CHUDDB then CHUDDB.lastBlocked = { at = date and date("%Y-%m-%d %H:%M:%S") or "", text = text } end
+      local text = "The game blocked Grand Compass HUD from calling " .. tostring(fn) .. " (" .. event .. "). " .. (debugstack and debugstack(3, 6, 0) or "")
+      print("|cffd9bf4dGrand Compass HUD:|r |cffffb347" .. text .. "|r")
+      if GrandCompassHUDDB then GrandCompassHUDDB.lastBlocked = { at = date and date("%Y-%m-%d %H:%M:%S") or "", text = text } end
     end
     return
   end
@@ -1313,8 +1325,14 @@ ev:SetScript("OnEvent", function(_, event, name, ...)
   end
   if name ~= ADDON then return end
   if ns.ApplyFactionDefaults then ns.ApplyFactionDefaults() end   -- faction-colored defaults
-  CHUDDB = CHUDDB or {}
-  db = CHUDDB
+  GrandCompassHUDDB = GrandCompassHUDDB or {}
+  db = GrandCompassHUDDB
+  -- This addon was renamed. A profile that has never run under the new name takes over the old saved variable once, themes included
+  -- (it is there only when the old save file was copied across, see the README). The old copy is left as it is.
+  local old = _G.CHUDDB
+  if next(db) == nil and type(old) == "table" and next(old) ~= nil then
+    for k, v in pairs(old) do db[k] = Copy(v) end
+  end
   local fresh = next(db) == nil   -- a brand new profile already has today's defaults, so the migrations do not apply to it
   for k, v in pairs(ns.defaults) do
     if db[k] == nil then db[k] = Copy(v) end
@@ -1334,6 +1352,13 @@ ev:SetScript("OnEvent", function(_, event, name, ...)
   ns.db = db
   if ns.BuildSettings then ns.BuildSettings() end
   ns.Apply()
+  -- The old copy of this addon draws a second bar if it is still switched on.
+  C_Timer.After(6, function()
+    local ok, st = pcall(C_AddOns.GetAddOnEnableState, "CHUD", UnitName("player"))
+    if ok and type(st) == "number" and st > 0 then
+      print("|cffd9bf4dGrand Compass HUD:|r the old CHUD addon is still switched on and draws a second bar. Switch it off or delete its folder.")
+    end
+  end)
 end)
 
 -- Resets every setting to its default. Saved themes and recorded gathering spots are kept.
@@ -1383,9 +1408,9 @@ function ns.ResetPosition()
 end
 
 -- Diagnostic output capture ------------------------------------------------------------------------------
--- Diagnostics (/chud debug) still print to chat, and the same lines are kept in CHUDLog.
--- WoW cannot write files directly: the saved copy is written to CHUDLog.lua in the SavedVariables folder
--- (WTF\Account\<account>\SavedVariables) after /reload or logout. "/chud debug" shows the same text in a copyable window.
+-- Diagnostics (/gcompass debug) still print to chat, and the same lines are kept in GrandCompassHUDLog.
+-- WoW cannot write files directly: the saved copy is written to GrandCompassHUDLog.lua in the SavedVariables folder
+-- (WTF\Account\<account>\SavedVariables) after /reload or logout. "/gcompass debug" shows the same text in a copyable window.
 local LOG_KEEP = 30
 -- Runs fn and collects everything it prints into the log window instead of chat.
 local function Capture(cmd, fn)
@@ -1398,18 +1423,18 @@ local function Capture(cmd, fn)
   end
   local ok, err = pcall(fn)
   print = old
-  if not ok then lines[#lines + 1] = "ERROR: " .. tostring(err); old("CHUD: " .. tostring(err)) end
-  local log = _G.CHUDLog
-  if type(log) ~= "table" then log = {}; _G.CHUDLog = log end
-  log[#log + 1] = { when = date("%Y-%m-%d %H:%M:%S"), cmd = "/chud " .. cmd, lines = lines }
+  if not ok then lines[#lines + 1] = "ERROR: " .. tostring(err); old("Grand Compass HUD: " .. tostring(err)) end
+  local log = _G.GrandCompassHUDLog
+  if type(log) ~= "table" then log = {}; _G.GrandCompassHUDLog = log end
+  log[#log + 1] = { when = date("%Y-%m-%d %H:%M:%S"), cmd = "/gcompass " .. cmd, lines = lines }
   while #log > LOG_KEEP do table.remove(log, 1) end
 end
 
 -- Adds a finished report (a table of lines, possibly collected asynchronously) to the log as if a command had printed it.
 function ns.LogAdd(cmd, lines)
-  local log = _G.CHUDLog
-  if type(log) ~= "table" then log = {}; _G.CHUDLog = log end
-  log[#log + 1] = { when = date("%Y-%m-%d %H:%M:%S"), cmd = "/chud " .. cmd, lines = lines }
+  local log = _G.GrandCompassHUDLog
+  if type(log) ~= "table" then log = {}; _G.GrandCompassHUDLog = log end
+  log[#log + 1] = { when = date("%Y-%m-%d %H:%M:%S"), cmd = "/gcompass " .. cmd, lines = lines }
   while #log > LOG_KEEP do table.remove(log, 1) end
 end
 
@@ -1417,11 +1442,11 @@ local logFrame
 -- Shows the log window, a text box whose contents can be copied.
 function ns.ShowLog()
   if not logFrame then
-    local f = CreateFrame("Frame", "CHUDLogFrame", UIParent, "BasicFrameTemplateWithInset")
+    local f = CreateFrame("Frame", "GrandCompassHUDLogFrame", UIParent, "BasicFrameTemplateWithInset")
     f:SetSize(640, 420); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG")
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    if f.TitleText then f.TitleText:SetText("CHUD log (Ctrl+A, Ctrl+C to copy)") end
+    if f.TitleText then f.TitleText:SetText("Grand Compass HUD log (Ctrl+A, Ctrl+C to copy)") end
     local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     sf:SetPoint("TOPLEFT", 12, -32); sf:SetPoint("BOTTOMRIGHT", -32, 10)
     local eb = CreateFrame("EditBox", nil, sf)
@@ -1429,24 +1454,24 @@ function ns.ShowLog()
     eb:SetScript("OnEscapePressed", function() f:Hide() end)
     sf:SetScrollChild(eb)
     f.edit = eb
-    tinsert(UISpecialFrames, "CHUDLogFrame")
+    tinsert(UISpecialFrames, "GrandCompassHUDLogFrame")
     logFrame = f
   end
   local out = {}
-  for _, run in ipairs(_G.CHUDLog or {}) do
+  for _, run in ipairs(_G.GrandCompassHUDLog or {}) do
     out[#out + 1] = "=== " .. run.when .. "  " .. run.cmd
     for _, l in ipairs(run.lines) do out[#out + 1] = l end
     out[#out + 1] = ""
   end
-  logFrame.edit:SetText(#out > 0 and table.concat(out, "\n") or "Nothing logged yet. Run /chud debug.")
+  logFrame.edit:SetText(#out > 0 and table.concat(out, "\n") or "Nothing logged yet. Run /gcompass debug.")
   logFrame:Show()
   logFrame.edit:SetFocus(); logFrame.edit:HighlightText()
 end
 
--- Slash commands. Listed for players: /chud (settings), unlock, lock, center, reset, install (the setup tour).
--- Not listed anywhere in the UI: /chud menu (the marker menu, a way back in when the right-click menu is off) and
--- /chud debug, which runs every diagnostic and shows the combined log in a copyable window. A single one can be run with
--- /chud debug <trail | facing | probe | markers | gm | soft | log | clear | xpdemo | perf>.
+-- Slash commands. Listed for players: /gcompass (settings), unlock, lock, center, reset, install (the setup tour).
+-- Not listed anywhere in the UI: /gcompass menu (the marker menu, a way back in when the right-click menu is off) and
+-- /gcompass debug, which runs every diagnostic and shows the combined log in a copyable window. A single one can be run with
+-- /gcompass debug <trail | facing | probe | markers | gm | soft | log | clear | xpdemo | perf>.
 local DEBUG = {
   { "facing", function() return ns.Debug end },
   { "probe", function() return ns.Probe end },
@@ -1454,21 +1479,13 @@ local DEBUG = {
   { "gm", function() return ns.GMProbe end },
   { "soft", function() return ns.SoftProbe end },
 }
--- The flight recorder goes first: it is the last 10 seconds before the command, and the path test below would add to it.
-table.insert(DEBUG, 1, { "trail", function() return ns.NavRoute and ns.NavRoute.TrailReport end })
 local function RunDebug(which)
   if which == "" then
     for _, d in ipairs(DEBUG) do
       local fn = d[2]()
       if fn then Capture("debug " .. d[1], fn) end
     end
-    -- Then the walking-path self-test (without its fake marker); the window opens when its report is in.
-    if ns.NavTest then
-      local shown = false
-      ns.NavTest(true, function() if not shown then shown = true; ns.ShowLog() end end)
-    else
-      ns.ShowLog()
-    end
+    ns.ShowLog()
     return
   end
   for _, d in ipairs(DEBUG) do
@@ -1479,14 +1496,14 @@ local function RunDebug(which)
     end
   end
   if which == "log" then ns.ShowLog()
-  elseif which == "clear" then _G.CHUDLog = {}; print("CHUD: log cleared")
+  elseif which == "clear" then _G.GrandCompassHUDLog = {}; print("Grand Compass HUD: log cleared")
   elseif which == "xpdemo" then ns.XPDemo()
   elseif which == "perf" then Capture("debug perf", ns.PerfToggle)
   end
 end
 
-SLASH_CHUD1 = "/chud"
-SlashCmdList.CHUD = function(msg)
+SLASH_GCOMPASS1 = "/gcompass"
+SlashCmdList.GCOMPASS = function(msg)
   msg = strlower(strtrim(msg or ""))
   local cmd, rest = msg:match("^(%S*)%s*(.-)$")
   if cmd == "unlock" then db.locked = false; ns.Apply()
@@ -1497,11 +1514,9 @@ SlashCmdList.CHUD = function(msg)
   elseif cmd == "xpwave" then
     db.xpWave = (db.xpWave == false)
     ns.UpdateXP()
-    print("CHUD: XP edge wave " .. (db.xpWave ~= false and "on" or "off"))
+    print("Grand Compass HUD: XP edge wave " .. (db.xpWave ~= false and "on" or "off"))
   elseif cmd == "menu" then if ns.ToggleMarkerMenu then ns.ToggleMarkerMenu() end
   elseif cmd == "debug" then RunDebug(rest)
-  elseif cmd == "navtest" then if ns.NavTest then ns.NavTest() end
-  elseif cmd == "navtune" then if ns.NavTune then ns.NavTune() end
   elseif ns.categoryID then Settings.OpenToCategory(ns.categoryID)
   end
   if ns.RefreshSettings then ns.RefreshSettings() end

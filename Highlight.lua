@@ -3,11 +3,11 @@ local ADDON, ns = ...
 -- Highlight: lights up the real gathering node in the world when you reach it, and notices when it is not there.
 --
 -- How: the game's own "soft interact" targeting picks the one object you could interact with (unit token "softinteract")
--- and gives it a nameplate, which is a frame the game keeps on that object's position on screen. CHUD anchors a small
+-- and gives it a nameplate, which is a frame the game keeps on that object's position on screen. Grand Compass HUD anchors a small
 -- effect (brackets, a slowly turning ring, a halo) to that nameplate. This only works inside the game's soft-target range
 -- (about 15 yards), which is why the compass leads you there and this takes over for the last stretch.
 --
--- It needs a few game settings (the SoftTarget CVars). CHUD writes only the ones that differ, remembers the player's
+-- It needs a few game settings (the SoftTarget CVars). Grand Compass HUD writes only the ones that differ, remembers the player's
 -- values, and gives them back when the option is turned off or on logout. If another addon (Lueur) already set them,
 -- nothing is written. Nothing is written in combat; it waits until combat ends.
 --
@@ -17,7 +17,7 @@ local ADDON, ns = ...
 -- as gone and the "Node Not Here" effect plays; if you were not facing it the visit is registered quietly, with no message.
 
 local SOFT = "softinteract"
-local MEDIA = "Interface\\AddOns\\CHUD\\media\\"
+local MEDIA = "Interface\\AddOns\\GrandCompassHUD\\media\\"
 local floor, max, sin, lower = math.floor, math.max, math.sin, string.lower
 local CHECK_R = 9        -- yards: inside this for MISS_TIME, the visit counts whether or not the game found the object
 local MISS_TIME = 0.5    -- seconds inside CHECK_R without a matching object before the node is settled (the game can pick an object up from 15 yards, so this is enough)
@@ -80,7 +80,7 @@ local function Restore()
 end
 -- True when the game's soft interact targeting is on.
 local function SoftOn() return GetC("SoftTargetInteract") == "3" end
--- True while the game is actually giving CHUD an interact target to read.
+-- True while the game is actually giving Grand Compass HUD an interact target to read.
 local function Detecting() return Enabled() and SoftOn() end
 
 -- What an object is ------------------------------------------------------------------------------------
@@ -323,15 +323,15 @@ end)
 ns.HL_WARN = "Highlight Node uses the game's soft interact targeting, which also puts a nameplate on nearby NPCs you can interact with. Turn it off to stop that; your own game settings are put back."
 -- Tells the player about the NPC nameplate side effect in chat and on screen.
 function ns.HighlightWarn()
-  print("|cffd9bf4dCHUD:|r |cffffb347" .. ns.HL_WARN .. "|r")
-  if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage("CHUD: Highlight Node also shows nameplates on nearby NPCs.", 1, 0.7, 0.3) end
+  print("|cffd9bf4dGrand Compass HUD:|r |cffffb347" .. ns.HL_WARN .. "|r")
+  if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage("Grand Compass HUD: Highlight Node also shows nameplates on nearby NPCs.", 1, 0.7, 0.3) end
 end
 function ns.HighlightChanged()
   if Enabled() then Apply() else Restore(); Hide() end
   Evaluate()
 end
 
--- What the game is targeting and what CHUD made of it (/chud debug soft).
+-- What the game is targeting and what Grand Compass HUD made of it (/gcompass debug soft).
 function ns.SoftProbe()
   local out = {}
   local function add(s) out[#out + 1] = s end

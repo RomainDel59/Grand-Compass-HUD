@@ -1,13 +1,13 @@
 local ADDON, ns = ...
 
--- Install: the setup tour. It opens by itself the first time CHUD loads (and for anyone upgrading from an earlier version), and
--- /chud install runs it again at any time. Six short pages: welcome, choose a look, choose what the bar points to, connect the
--- gathering and rare data, fading, and a summary. It only changes what the player picks. The bar behind the window is live, so each
+-- Install: the setup tour. It opens by itself the first time Grand Compass HUD loads (and for anyone upgrading from an earlier version), and
+-- /gcompass install runs it again at any time. Seven short pages: welcome, choose a look, choose what the bar points to, connect the
+-- gathering and rare data, walking routes, fading, and a summary. It only changes what the player picks. The bar behind the window is live, so each
 -- choice is visible straight away. Closing the window in any way counts as finishing the tour (db.tourDone).
 
 local UI = ns.UI   -- widgets shared with Settings.lua
-local W, H = 560, 460
-local STEPS = 6
+local W, H = 560, 490
+local STEPS = 7
 local GOLD, GREY, GREEN, ORANGE, RED = { 1, 0.82, 0 }, { 0.65, 0.65, 0.65 }, { 0.4, 0.9, 0.4 }, { 1, 0.7, 0.3 }, { 1, 0.35, 0.35 }
 
 local frame, cur = nil, 0
@@ -34,7 +34,7 @@ end
 -- 1. Welcome: what the tour covers, as four small cards.
 local function BuildWelcome(p)
   local title = p:CreateFontString(nil, "OVERLAY"); title:SetFont(STANDARD_TEXT_FONT, 32, "OUTLINE")
-  title:SetPoint("TOP", p, "TOP", 0, -22); title:SetText("Welcome to CHUD"); title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+  title:SetPoint("TOP", p, "TOP", 0, -22); title:SetText("Welcome to Grand Compass HUD"); title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
   local sub = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   sub:SetPoint("TOP", title, "BOTTOM", 0, -8); sub:SetText("A compass bar for your adventures"); sub:SetTextColor(GREY[1], GREY[2], GREY[3])
   local CARDS = {
@@ -57,15 +57,21 @@ local function BuildWelcome(p)
     head:SetPoint("TOPLEFT", 12, -46); head:SetText(c[2]); head:SetTextColor(1, 1, 1)
     Text(card, c[3], 12, -68, cw - 22, GREY, "GameFontHighlightSmall")
   end
-  local foot = Text(p, "About a minute. Every choice can be changed later with /chud or by right-clicking the bar.", 40, -290, W - 80, GREY, "GameFontHighlightSmall")
+  local foot = Text(p, "About a minute. Every choice can be changed later with /gcompass or by right-clicking the bar.", 40, -290, W - 80, GREY, "GameFontHighlightSmall")
   foot:SetJustifyH("CENTER")
 end
 
 -- 2. Look: a row of swatches, one per theme, plus previous and next.
 local function BuildLook(p)
   PageTitle(p, "Choose a look", "The bar behind this window changes as you pick.")
+  -- The theme name sits in a bordered panel with the previous and next buttons at its two ends, so the buttons read as part of it.
+  local BOX_W = 300
+  local boxEdge = p:CreateTexture(nil, "BACKGROUND"); boxEdge:SetColorTexture(unpack(UI.BORDER))
+  boxEdge:SetPoint("TOP", p, "TOP", 0, -78); boxEdge:SetSize(BOX_W + 2, 72)
+  local boxFill = p:CreateTexture(nil, "BACKGROUND", nil, 1); boxFill:SetColorTexture(0.1, 0.1, 0.12, 1)
+  boxFill:SetPoint("TOPLEFT", boxEdge, "TOPLEFT", 1, -1); boxFill:SetPoint("BOTTOMRIGHT", boxEdge, "BOTTOMRIGHT", -1, 1)
   local name = p:CreateFontString(nil, "OVERLAY"); name:SetFont(STANDARD_TEXT_FONT, 28, "OUTLINE")
-  name:SetPoint("TOP", p, "TOP", 0, -92); name:SetTextColor(1, 1, 1)
+  name:SetPoint("TOP", p, "TOP", 0, -88); name:SetTextColor(1, 1, 1)
   local count = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   count:SetPoint("TOP", name, "BOTTOM", 0, -6); count:SetTextColor(GREY[1], GREY[2], GREY[3])
 
@@ -100,8 +106,15 @@ local function BuildLook(p)
     Pick(list[(idx - 1 + dir) % #list + 1])
   end
 
-  UI.Button(p, "<", 40, -96, 44, function() Step(-1) end)
-  UI.Button(p, ">", W - 40 - 44, -96, 44, function() Step(1) end)
+  local function Arrow(label, x, dir)
+    local b = UI.Button(p, label, x, -78, 60, function() Step(dir) end)
+    b:SetHeight(72)
+    local fs = b:GetFontString()
+    if fs then fs:SetFont(STANDARD_TEXT_FONT, 30, "OUTLINE"); fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+    return b
+  end
+  Arrow("<", (W - BOX_W) / 2 - 60 - 6, -1)
+  Arrow(">", (W + BOX_W) / 2 + 6, 1)
 
   -- One swatch per theme, in the theme's accent color. Click to apply it.
   local total = #list * 19
@@ -150,21 +163,21 @@ local function BuildWhat(p)
     24, -318, 510, GREY, "GameFontHighlightSmall")
 end
 
--- 4. Data: what CHUD found, how the import works, and the import itself.
+-- 4. Data: what Grand Compass HUD found, how the import works, and the import itself.
 local function BuildData(p)
-  PageTitle(p, "Gathering and rare data", "CHUD reads addons you already use. It never changes them.")
+  PageTitle(p, "Gathering and rare data", "Grand Compass HUD reads addons you already use. It never changes them.")
   local rows = {}
   local marks = {}   -- a green check or a red X in front of each row
   for i = 1, 3 do
     rows[i] = Text(p, "", 46, -80 - (i - 1) * 20, 480, nil, "GameFontHighlightSmall")
     marks[i] = p:CreateTexture(nil, "ARTWORK"); marks[i]:SetSize(16, 16); marks[i]:SetPoint("TOPLEFT", 24, -78 - (i - 1) * 20)
   end
-  Text(p, "1.  CHUD looks for GatherLite (best: herbs, ore and chests) or GatherMate2 with GatherMate2_Data (herbs and ore).\n" ..
+  Text(p, "1.  Grand Compass HUD looks for GatherLite (best: herbs, ore and chests) or GatherMate2 with GatherMate2_Data (herbs and ore).\n" ..
     "2.  It copies the node positions once into its own saved data, so the markers keep working even if you later remove those addons. This takes a moment.\n" ..
-    "3.  Rare NPC spawn points are built into CHUD, so there is nothing to import. CHUD hides rares you kill for 30 minutes.",
+    "3.  Rare NPC spawn points are built into Grand Compass HUD, so there is nothing to import. Grand Compass HUD hides rares you kill for 30 minutes.",
     24, -150, 500, { 0.85, 0.85, 0.85 }, "GameFontHighlightSmall")
-  local result = Text(p, "", 246, -266, 280, nil, "GameFontHighlightSmall")
-  local note = Text(p, "", 24, -306, 500, ORANGE, "GameFontHighlightSmall")
+  local result = Text(p, "", 246, -262, 280, nil, "GameFontHighlightSmall")
+  local note = Text(p, "", 24, -300, 500, ORANGE, "GameFontHighlightSmall")
   local btn
   local function Refresh()
     local s = ns.GatherSources()
@@ -181,34 +194,74 @@ local function BuildData(p)
     if s.gl or s.gm2 then btn:Enable() else btn:Disable() end
     local g = s.own
     if g and g.counts then
-      result:SetText(format("CHUD has its own copy: %d herbs, %d ore, %d chests.", g.counts.herb, g.counts.ore, g.counts.box)); result:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+      result:SetText(format("Grand Compass HUD has its own copy: %d herbs, %d ore, %d chests.", g.counts.herb, g.counts.ore, g.counts.box)); result:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
     elseif s.gl or s.gm2 then
       result:SetText("Not imported yet. Press the button."); result:SetTextColor(ORANGE[1], ORANGE[2], ORANGE[3])
     else
-      result:SetText("Nothing to import. Install GatherLite, then run /chud install again."); result:SetTextColor(GREY[1], GREY[2], GREY[3])
+      result:SetText("Nothing to import. Install GatherLite, then run /gcompass install again."); result:SetTextColor(GREY[1], GREY[2], GREY[3])
     end
     if s.gl and (s.gm2 or s.data) then
-      note:SetText("GatherLite and GatherMate2 overlap and can interfere with each other. Consider turning GatherMate2 off in the AddOns list. CHUD keeps its own merged copy, so nothing is lost.")
+      note:SetText("GatherLite and GatherMate2 overlap and can interfere with each other. Consider turning GatherMate2 off in the AddOns list. Grand Compass HUD keeps its own merged copy, so nothing is lost.")
     else
       note:SetText("")
     end
   end
-  btn = UI.Button(p, "Import Gathering Data", 24, -262, 210, function()
+  btn = UI.Button(p, "Import Gathering Data", 24, -258, 210, function()
     btn:Disable(); result:SetText("Reading nodes..."); result:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     C_Timer.After(0.15, function()   -- a moment for the message to show before the import runs
-      for _, line in ipairs(ns.ImportGatherDataSafe()) do print("|cffd9bf4dCHUD:|r " .. line) end
+      for _, line in ipairs(ns.ImportGatherDataSafe()) do print("|cffd9bf4dGrand Compass HUD:|r " .. line) end
       Refresh()
     end)
   end)
   -- Highlight Node: on by default, with its side effect stated up front.
-  local hl = UI.Check(p, "Highlight Node (lights up the real herb, ore or chest when you arrive)", 24, -338,
+  local hl = UI.Check(p, "Highlight Node (lights up the real herb, ore or chest when you arrive)", 24, -334,
     function() return ns.db.mk_hl ~= false end, function(v) ns.db.mk_hl = v; if ns.HighlightChanged then ns.HighlightChanged() end end)
   hl:SetHitRectInsets(0, -440, 0, 0)
-  Text(p, "Warning: " .. (ns.HL_WARN or ""), 48, -362, 480, ORANGE, "GameFontHighlightSmall")
+  Text(p, "Warning: " .. (ns.HL_WARN or ""), 48, -358, 480, ORANGE, "GameFontHighlightSmall")
   p.OnOpen = function() Refresh(); hl:SetChecked(ns.db.mk_hl ~= false) end
 end
 
--- 5. Fading
+-- 5. Walking routes: which route addons are installed. Grand Compass HUD plans no routes itself; it reads them from one of these.
+local function BuildRoutes(p)
+  PageTitle(p, "Walking routes", "Optional. Another addon plans the route; Grand Compass HUD points the bar along it.")
+  local rows = {}
+  for i, prov in ipairs(ns.Path.providers) do
+    local y = -86 - (i - 1) * 52
+    local name = Text(p, prov.label, 24, y, 250, GOLD, "GameFontNormal")
+    local state = Text(p, "", 24, y - 16, 500, GREY, "GameFontHighlightSmall")
+    local box = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
+    box:SetSize(250, 18); box:SetPoint("TOPLEFT", 280, y + 2); box:SetAutoFocus(false); box:SetText(prov.url); box:SetCursorPosition(0)
+    box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    box:SetScript("OnTextChanged", function(self, user) if user then self:SetText(prov.url); self:HighlightText() end end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    rows[i] = { name = name, state = state, box = box, prov = prov }
+  end
+  Text(p, "With one installed, the Next Node becomes the node with the shortest walk, and the Next Node and tracked quest aim along the route. " ..
+    "With none, they point in a straight line. When several are on, Grand Navigator is used first. You can pick one later under Data Sources in the marker menu.",
+    24, -250, 500, { 0.85, 0.85, 0.85 }, "GameFontHighlightSmall")
+  local warn = UI.Check(p, "Warn me when more than one is switched on", 24, -310, function() return ns.db.pathWarn ~= false end, function(v) ns.db.pathWarn = v end)
+  warn:SetHitRectInsets(0, -300, 0, 0)
+  UI.Tip(warn, "Warn when several are on", "Prints one line in chat at login when more than one route addon is switched on. Each draws its own line and waypoint.")
+  Text(p, "Addons cannot be installed from inside the game. Click an address to select it, copy it with Ctrl+C and open it in your browser.",
+    24, -340, 500, GREY, "GameFontHighlightSmall")
+  p.OnOpen = function()
+    local using = ns.Path.Active()
+    for _, r in ipairs(rows) do
+      local ready = r.prov.get() ~= nil
+      if ready then
+        r.state:SetText(using == r.prov and "Found and in use." or "Found, not in use.")
+        r.state:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+      else
+        r.state:SetText("Not found or switched off. Get it at:")
+        r.state:SetTextColor(ORANGE[1], ORANGE[2], ORANGE[3])
+      end
+      r.box:SetShown(not ready)
+    end
+    warn:SetChecked(ns.db.pathWarn ~= false)
+  end
+end
+
+-- 6. Fading
 local function BuildFade(p)
   PageTitle(p, "Fade when you don't need it", "Optional. You can change this later under Advanced, Fading.")
   local always = UI.Check(p, "Always visible", 24, -92, function() return not ns.db.fadeOn end, function(v) ns.db.fadeOn = not v end)
@@ -222,14 +275,14 @@ local function BuildFade(p)
     24, -238, 500, { 0.85, 0.85, 0.85 }, "GameFontHighlightSmall")
 end
 
--- 6. Summary: the commands worth knowing, then the one choice left.
+-- 7. Summary: the commands worth knowing, then the one choice left.
 local function BuildDone(p)
   PageTitle(p, "You're all set", "A few things worth knowing.")
   local ROWS = {
     { "Right-click the bar", "Opens the marker menu. Right-click a node on the bar to skip it." },
-    { "/chud", "Opens the full settings." },
-    { "/chud unlock | lock | center", "Move the bar, fix it in place, or center it." },
-    { "/chud install", "Runs this tour again." },
+    { "/gcompass", "Opens the full settings." },
+    { "/gcompass unlock | lock | center", "Move the bar, fix it in place, or center it." },
+    { "/gcompass install", "Runs this tour again." },
   }
   for i, r in ipairs(ROWS) do
     local y = -84 - (i - 1) * 30
@@ -237,18 +290,18 @@ local function BuildDone(p)
     Text(p, r[2], 224, y, 312, { 0.85, 0.85, 0.85 }, "GameFontHighlightSmall")
   end
   local rule = p:CreateTexture(nil, "ARTWORK"); rule:SetPoint("TOPLEFT", 24, -214); rule:SetSize(W - 48, 1); rule:SetColorTexture(unpack(UI.RULE))
-  -- CHUD has its own XP fill, so the game's experience bar at the bottom of the screen is hidden by default.
+  -- Grand Compass HUD has its own XP fill, so the game's experience bar at the bottom of the screen is hidden by default.
   local xp = UI.Check(p, "Hide the game's default XP bar", 24, -228,
     function() return ns.db.hideBlizzXP == true end,
     function(v) ns.db.hideBlizzXP = v; if ns.ApplyBlizzXP then ns.ApplyBlizzXP() end end)
   xp:SetHitRectInsets(0, -260, 0, 0)
-  UI.Tip(xp, "Default XP Bar", "CHUD includes its own XP tracker: the fill on the bar, with your numbers when you hover the bar. Hiding the game's bar is safe as long as CHUD's XP Bar stays on (in /chud).")
-  Text(p, "CHUD's XP fill on the bar replaces it. Untick this to bring it back, or change it later in /chud with the Default XP Bar button.",
+  UI.Tip(xp, "Default XP Bar", "Grand Compass HUD includes its own XP tracker: the fill on the bar, with your numbers when you hover the bar. Hiding the game's bar is safe as long as Grand Compass HUD's XP Bar stays on (in /gcompass).")
+  Text(p, "Grand Compass HUD's XP fill on the bar replaces it. Untick this to bring it back, or change it later in /gcompass with the Default XP Bar button.",
     48, -256, 480, GREY, "GameFontHighlightSmall")
   p.OnOpen = function() xp:SetChecked(ns.db.hideBlizzXP == true) end
 end
 
-local BUILDERS = { BuildWelcome, BuildLook, BuildWhat, BuildData, BuildFade, BuildDone }
+local BUILDERS = { BuildWelcome, BuildLook, BuildWhat, BuildData, BuildRoutes, BuildFade, BuildDone }
 
 -- The window ---------------------------------------------------------------------------------------
 
@@ -281,17 +334,17 @@ end
 
 local told
 local function Build()
-  local f = CreateFrame("Frame", "CHUDInstall", UIParent)
+  local f = CreateFrame("Frame", "GCHInstall", UIParent)
   f:SetSize(W, H); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetClampedToScreen(true); f:Hide()
   f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
   local edge = f:CreateTexture(nil, "BACKGROUND", nil, -1)
   edge:SetPoint("TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", 1, -1); edge:SetColorTexture(unpack(UI.BORDER))
   local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.06, 0.06, 0.07, 0.98)
-  tinsert(UISpecialFrames, "CHUDInstall")   -- Esc closes it
+  tinsert(UISpecialFrames, "GCHInstall")   -- Esc closes it
 
   local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("TOPLEFT", 20, -14); title:SetText("C.H.U.D. SETUP")
+  title:SetPoint("TOPLEFT", 20, -14); title:SetText("GRAND COMPASS HUD SETUP")
   stepText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   stepText:SetPoint("TOPRIGHT", -96, -19); stepText:SetTextColor(GREY[1], GREY[2], GREY[3])
   local skip = CreateFrame("Button", nil, f)
@@ -324,9 +377,9 @@ local function Build()
   f:SetScript("OnHide", function()
     if ns.db then ns.db.tourDone = true end
     if ns.SetDemoMarkers then ns.SetDemoMarkers(false) end   -- the fake markers exist only while the tour is open
-    if not told then told = true; print("|cffd9bf4dCHUD:|r setup closed. Type /chud install to run it again.") end
+    if not told then told = true; print("|cffd9bf4dGrand Compass HUD:|r setup closed. Type /gcompass install to run it again.") end
     if ns.db and not ns.db.gdata then
-      print("|cffd9bf4dCHUD:|r |cffffb34dNo gathering data was imported, and CHUD never imports it by itself, so herb, ore and chest markers stay empty. Press Refresh Gathering Data in the marker menu (opened from /chud), or run /chud install.|r")
+      print("|cffd9bf4dGrand Compass HUD:|r |cffffb34dNo gathering data was imported, and Grand Compass HUD never imports it by itself, so herb, ore and chest markers stay empty. Press Refresh Gathering Data in the marker menu (opened from /gcompass), or run /gcompass install.|r")
     end
   end)
   return f
@@ -334,7 +387,7 @@ end
 
 -- True while the tour is open on its fading page. Fade.lua keeps the bar fully visible during the rest of the tour, but lets it
 -- fade here so the choices on this page can be seen working.
-function ns.TourOnFadePage() return frame ~= nil and frame:IsShown() and cur == 5 end
+function ns.TourOnFadePage() return frame ~= nil and frame:IsShown() and cur == 6 end
 
 -- Opens the setup tour at the first page.
 function ns.StartTour()
@@ -351,10 +404,10 @@ function ns.StartTour()
   Go(1)
 end
 
--- /chud install: after a confirmation, puts CHUD back to a first-run state (all settings, the imported gathering data) and
+-- /gcompass install: after a confirmation, puts Grand Compass HUD back to a first-run state (all settings, the imported gathering data) and
 -- opens the tour. Saved themes, recorded gathering spots and the game settings Highlight Node must give back are kept.
-StaticPopupDialogs["CHUD_RERUN_SETUP"] = {
-  text = "Run the CHUD setup again? This resets every CHUD setting and deletes its imported gathering data. Saved themes are kept.",
+StaticPopupDialogs["GCH_RERUN_SETUP"] = {
+  text = "Run the Grand Compass HUD setup again? This resets every Grand Compass HUD setting and deletes its imported gathering data. Saved themes are kept.",
   button1 = ACCEPT or "OK", button2 = CANCEL or "Cancel",
   OnAccept = function()
     if not ns.db then return end
@@ -366,7 +419,7 @@ StaticPopupDialogs["CHUD_RERUN_SETUP"] = {
   OnShow = function(self) self:SetFrameStrata("TOOLTIP"); self:Raise() end,   -- above the settings menus
   timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 }
-function ns.RerunSetup() StaticPopup_Show("CHUD_RERUN_SETUP") end
+function ns.RerunSetup() StaticPopup_Show("GCH_RERUN_SETUP") end
 
 -- First run: a few seconds after entering the world, once, waiting for combat to end.
 local ev = CreateFrame("Frame")

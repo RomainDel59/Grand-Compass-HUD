@@ -1,36 +1,44 @@
-# CHUD (Compass HUD)
+# Grand Compass HUD
 
 A compass bar for World of Warcraft Forever. It shows N/E/S/W letters, ticks and degrees across the top of the screen,
 with themes, an XP fill built into the bar, fading hairline edges, and optional quest, rare, treasure and gathering markers.
 
 ## Install
 
-Download CHUD-1.0.zip.
+Download the Grand Compass HUD zip.
 
-* Extract it into World of Warcraft\_forever_\Interface\AddOns\. The path should end in AddOns\CHUD\CHUD.toc. Windows’ “Extract All” often creates an extra nested folder, which breaks the addon, so check that CHUD.toc sits directly inside CHUD.
+* Extract it into World of Warcraft\_forever_\Interface\AddOns\. The path should end in AddOns\GrandCompassHUD\GrandCompassHUD.toc. Windows’ “Extract All” often creates an extra nested folder, which breaks the addon, so check that GrandCompassHUD.toc sits directly inside the GrandCompassHUD folder.
 * Fully restart the game. The new addon probably doesn’t appear with /reload.
-* On the character select screen, open AddOns and confirm CHUD is enabled.
-* In game, type /chud for settings or right-click the bar for the quick menu.
+* On the character select screen, open AddOns and confirm Grand Compass HUD is enabled.
+* In game, type /gcompass for settings or right-click the bar for the quick menu.
 
 ## Use
 
-- `/chud` opens settings. `/chud unlock`, `/chud lock`, `/chud center` and `/chud reset` do what they say.
-- `/chud install` asks first, then resets every setting and the imported gathering data and runs the setup tour as on a first install: themes, what to show, gathering and rare data (the import happens there, only when you press the button), and fading. It also opens by itself the first time.
-- Right-click the bar for the quick menu (markers, unlock, center).
-- `/chud debug` collects diagnostic reports into one copyable window, useful when reporting a problem.
+- `/gcompass` opens settings. `/gcompass unlock`, `/gcompass lock`, `/gcompass center` and `/gcompass reset` do what they say.
+- `/gcompass install` asks first, then resets every setting and the imported gathering data and runs the setup tour as on a first install: themes, what to show, gathering and rare data (the import happens there, only when you press the button), and fading. It also opens by itself the first time.
+- Right-click the bar for the quick menu (markers, unlock, center). Data Sources at its bottom holds the walking route addon choice and Copy URL buttons for the recommended addons.
+- `/gcompass debug` collects diagnostic reports into one copyable window, useful when reporting a problem.
+
+## Walking routes
+
+Grand Compass HUD plans no routes itself. With **Grand Navigator**, **Shortest Path Forever** or **PathLab** installed, the Next Node becomes the node with the shortest walk instead of the nearest in a straight line, and the Next Node and the tracked quest aim the bar along the route. Grand Navigator and PathLab also give the walking yards left. Grand Navigator is used first when several are on, and a line in chat at login says when more than one is switched on. Shortest Path Forever is used to rank nodes only. Pick one, or Off, under Data Sources in the marker menu. With none installed, everything points in a straight line. The setup tour shows which are found.
+
+## Upgrading from CHUD
+
+This addon was renamed from CHUD. Delete the old `CHUD` folder (two compass bars would draw otherwise). To keep your settings and saved themes, copy `WTF\Account\<your account>\SavedVariables\CHUD.lua` to `GrandCompassHUD.lua` in the same folder while the game is closed; the addon reads it on first load and leaves the original alone. Theme codes made before the rename still import. The command is now `/gcompass`.
 
 ## Questie
 
-If Questie is installed, CHUD uses its map icons for quest objectives, turn-ins and quest givers, and turns this on
+If Questie is installed, Grand Compass HUD uses its map icons for quest objectives, turn-ins and quest givers, and turns this on
 automatically. The focused quest gets the largest icon, other icons shrink with distance, and clicking a quest icon on the
-bar focuses that quest. Questie options are in the right-click menu. Without Questie, CHUD uses the game's own quest markers.
+bar focuses that quest. Questie options are in the right-click menu. Without Questie, Grand Compass HUD uses the game's own quest markers.
 
 ## Gathering and rare data
 
-CHUD reads gathering data from other addons you already have and never changes them.
+Grand Compass HUD reads gathering data from other addons you already have and never changes them.
 
-- **GatherLite** (recommended) supplies herb, ore and chest positions. **GatherMate2** with GatherMate2_Data also works for herbs and ore. CHUD keeps its own imported copy, and having both on is not needed, so you may want to turn GatherMate2 off.
-- **Rare NPCs** are built into CHUD (about 420 rares with spawn points and patrol paths), so nothing else is needed. CHUD records your rare kills itself and hides those rares for 30 minutes. **RareScanner** is not needed; its kill records are honored too when it is installed.
+- **GatherLite** (recommended) supplies herb, ore and chest positions. **GatherMate2** with GatherMate2_Data also works for herbs and ore. Grand Compass HUD keeps its own imported copy, and having both on is not needed, so you may want to turn GatherMate2 off.
+- **Rare NPCs** are built into Grand Compass HUD (about 420 rares with spawn points and patrol paths), so nothing else is needed. Grand Compass HUD records your rare kills itself and hides those rares for 30 minutes. **RareScanner** is not needed; its kill records are honored too when it is installed.
 - The Next Node pointer leads you to the nearest unvisited node, and Highlight Node lights up the real object when you arrive. It adjusts a few game targeting settings and gives them back when switched off.
 
 ## Credits

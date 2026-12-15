@@ -326,7 +326,7 @@ function ns.DeleteTheme(name)
 end
 
 -- Sharing themes -----------------------------------------------------------------------------------------
--- A theme code is text: "CHUD-THEME:1:" followed by a base64 copy of the theme. It is read back with a small parser of our own
+-- A theme code is text: "GCH-THEME:1:" followed by a base64 copy of the theme. It is read back with a small parser of our own
 -- (nothing in a pasted code is ever run as Lua), only the known theme settings are accepted, and every value is checked
 -- against the type of the setting's default.
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -406,7 +406,7 @@ local function Des(s, i, depth)
   return nil
 end
 local SKIP_ON_IMPORT = { fontName = true, fontPath = true }   -- another player's fonts may not exist here
-local PREFIX = "CHUD-THEME:1:"
+local PREFIX = "GCH-THEME:1:"
 
 -- The shareable text for a built-in or saved theme (by name), or for the current look when name is nil.
 function ns.ExportTheme(name)
@@ -420,8 +420,14 @@ end
 function ns.ImportTheme(code)
   if type(code) ~= "string" then return nil, "Paste a theme code first." end
   code = code:gsub("%s", "")
-  if code:sub(1, #PREFIX) ~= PREFIX then return nil, "That is not a CHUD theme code." end
-  local raw = B64Decode(code:sub(#PREFIX + 1))
+  local body = code:sub(#PREFIX + 1)
+  if code:sub(1, #PREFIX) ~= PREFIX then
+    -- Codes made before the rename start with the old name and are still read.
+    local LEGACY = "CHUD-THEME:1:"
+    if code:sub(1, #LEGACY) ~= LEGACY then return nil, "That is not a Grand Compass HUD theme code." end
+    body = code:sub(#LEGACY + 1)
+  end
+  local raw = B64Decode(body)
   if not raw or raw == "" then return nil, "The code is damaged or cut short." end
   local payload = Des(raw, 1, 0)
   if type(payload) ~= "table" or type(payload.data) ~= "table" then return nil, "The code is damaged or cut short." end

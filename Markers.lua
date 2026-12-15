@@ -8,12 +8,12 @@ local ADDON, ns = ...
 --   giver     quests you could pick up here
 --   (When Questie is installed its map icons replace the game's own quest POIs for objective / turn-in / giver.)
 --   rare / treasure   "vignettes": the game's own rare/treasure/event markers
---   herb / ore / box  node positions from GatherLite or GatherMate2 (+ GatherMate2_Data), imported into CHUD's own saved
+--   herb / ore / box  node positions from GatherLite or GatherMate2 (+ GatherMate2_Data), imported into Grand Compass HUD's own saved
 --                     copy, plus the spots you recorded yourself by gathering. There is no API for live nodes, so these
 --                     are where nodes usually are, not nodes known to exist right now. The nearest few of each kind show.
 --   gnext     the Next Node pointer: the nearest unvisited node, drawn large. Reaching it (or Highlight.lua deciding it is gone)
 --             moves it on; visited nodes return after 10 minutes (chests 20).
---   rare      rare NPC spawn points and patrol paths from CHUD's own RareData.lua (RareScanner and Questie data).
+--   rare      rare NPC spawn points and patrol paths from Grand Compass HUD's own RareData.lua (RareScanner and Questie data).
 --   corpse / party   your corpse while a ghost, and party members (smoothed between the game's position updates).
 --
 -- How a bearing is found: the player's and the target's position on one map, scaled by that map's
@@ -40,8 +40,6 @@ local REFRESH = 4.0     -- seconds between full re-queries (events and the Quest
 local MIN_REBUILD = 1.0 -- seconds between re-queries caused by quest-log, vignette and Questie updates, which arrive in bursts
 local RESCAN = 5        -- yards the player must move before every target is scanned again; in between, only the icons on the bar are updated
 local MAX_NODES = 500   -- recorded spots kept per kind per map
-local MATCH_R = 8        -- yards: a gather this close to a node already on file is that node (interact range 5 + data rounding 2-3)
-local lastNewFx = -999
 local DEDUPE = 15       -- yards: a new gather within this of a recorded spot is the same spot
 
 -- Which setting turns each kind on.
@@ -105,7 +103,7 @@ end
 -- icon positions come from its map frame registry (QuestieMap.questIdFrames). That table is internal
 -- to Questie: every access is guarded, so if it changes, Questie support quietly turns itself off
 -- and the game's own quest data is used instead.
--- CHUD only READS Questie's data. The one thing it hands Questie is a callback through Questie's own
+-- Grand Compass HUD only READS Questie's data. The one thing it hands Questie is a callback through Questie's own
 -- RegisterForQuestUpdates, which is how Questie asks other addons to listen.
 local Q = { map = nil, kinds = nil, hooked = false }
 local qcache = setmetatable({}, { __mode = "k" })   -- Questie icon frame -> its reusable target table
@@ -122,7 +120,7 @@ local function QuestieReady()
     if type(Q.map) ~= "table" then Q.map = nil; return end
   end
   if not Q.kinds then
-    -- Questie icon type number -> the marker kind CHUD uses. Types not listed (glows, nodes, chests...) are ignored.
+    -- Questie icon type number -> the marker kind Grand Compass HUD uses. Types not listed (glows, nodes, chests...) are ignored.
     local k = {}
     local function set(names, kind)
       for _, n in ipairs(names) do
@@ -153,7 +151,7 @@ end
 local function UseQuestie() return ns.db and ns.db.mk_questie ~= false and QuestieReady() end
 
 -- The quest the player has focused. The game's super-tracked quest is the single source of truth: Questie
--- follows it, and so does CHUD, so the two can never disagree. Questie's own focus (read only) is used just
+-- follows it, and so does Grand Compass HUD, so the two can never disagree. Questie's own focus (read only) is used just
 -- when the client has no super-tracking at all.
 local function FocusedQuest()
   local ST = C_SuperTrack
@@ -298,7 +296,7 @@ local function AddQuestie(chain, focus)
             t.kind, t.baseKind, t.shows = kind, kind, shows
             t.mapID, t.x, t.y, t.questID, t.src = fr.UiMapID, fr.x / 100, fr.y / 100, qid, "questie"
             t.focus, t.primary = promote or nil, nil
-            t.qicon = d.Icon   -- Questie's objective type (1 = slay), so CHUD's own icon set can pick a kill mark or a bag
+            t.qicon = d.Icon   -- Questie's objective type (1 = slay), so Grand Compass HUD's own icon set can pick a kill mark or a bag
             t.file = type(Qe.usedIcons) == "table" and Qe.usedIcons[d.Icon] or nil   -- Questie's art for this objective type (bag, sword...)
             if t.gq ~= qid or t.gi ~= d.Icon then   -- the group key is a string, so build it only when it changes
               t.gq, t.gi = qid, d.Icon
@@ -341,7 +339,7 @@ local function AddVignettes(pm)
 end
 
 -- Gathering nodes ------------------------------------------------------------------------------------------------
--- Herbs, ore and chests. CHUD keeps its own copy of the node data (db.gdata), filled by the Import button from whatever is
+-- Herbs, ore and chests. Grand Compass HUD keeps its own copy of the node data (db.gdata), filled by the Import button from whatever is
 -- installed: GatherMate2 (+ its GatherMate2_Data addon) and GatherLite. Once imported, the other addons are no longer needed.
 -- Until then the installed addons are read directly. Of all the nodes, only the nearest of each kind shows on the bar, plus
 -- one "Next Node" pointer that walks you from node to node (nodes you reach or skip are left out for a while).
@@ -384,7 +382,7 @@ local function GL()
   local g = _G.GatherLite
   return (Loaded("GatherLite") and type(g) == "table" and g.GetNodesForMap) and g or nil
 end
--- Which sources exist right now, and what CHUD's own copy holds (the marker menu shows both).
+-- Which sources exist right now, and what Grand Compass HUD's own copy holds (the marker menu shows both).
 function ns.GatherSources()
   local g = ns.db and ns.db.gdata
   return { gm2 = GM2() ~= nil, data = DataAddonUsable(), gl = GL() ~= nil, own = g, }
@@ -432,13 +430,13 @@ local function GatherList(pm)
   end
   local own = db.gdata
   if own and own.kinds then
-    -- CHUD's own copy, made by the Import button
+    -- Grand Compass HUD's own copy, made by the Import button
     for _, kind in ipairs(KINDS) do
       local z = On(kind) and own.kinds[kind] and own.kinds[kind][pm]
       if z then
         for i = 1, #z.c do
           local x, y = Decode(z.c[i])
-          add(kind, z.c[i], x, y, own.names[z.n[i]], "CHUD data")
+          add(kind, z.c[i], x, y, own.names[z.n[i]], "Grand Compass HUD data")
         end
       end
     end
@@ -495,12 +493,12 @@ local function GatherList(pm)
 end
 
 -- The import ------------------------------------------------------------------------------------------------------
--- Copies every herb, ore and chest node from the installed addons into CHUD's own saved data. Nodes of different sources
+-- Copies every herb, ore and chest node from the installed addons into Grand Compass HUD's own saved data. Nodes of different sources
 -- that sit within about 8 yards of each other count as one (the first source wins, GatherMate2 before GatherLite).
 -- Returns a one-line summary per source, and stores the result in db.gdata.
 function ns.ImportGatherData()
   local db = ns.db
-  if not db then return { "CHUD is not ready." } end
+  if not db then return { "Grand Compass HUD is not ready." } end
   local data = { v = 1, at = date("%Y-%m-%d %H:%M"), names = {}, kinds = { herb = {}, ore = {}, box = {} }, counts = { herb = 0, ore = 0, box = 0 }, src = {} }
   local nameIdx, grid = {}, {}
   local CELL = 0.003
@@ -550,7 +548,7 @@ function ns.ImportGatherData()
     return true
   end
   local report = {}
-  -- A refresh only ever adds: everything CHUD already holds is carried over first, so a source that returns nothing right now
+  -- A refresh only ever adds: everything Grand Compass HUD already holds is carried over first, so a source that returns nothing right now
   -- (an addon turned off, a tracking type switched off in GatherLite) can never wipe out what an earlier import found.
   local old = db.gdata
   if type(old) == "table" and type(old.kinds) == "table" and type(old.names) == "table" then
@@ -567,7 +565,7 @@ function ns.ImportGatherData()
         end
       end
     end
-    if kept > 0 then report[#report + 1] = format("Kept the %d nodes CHUD already had.", kept) end
+    if kept > 0 then report[#report + 1] = format("Kept the %d nodes Grand Compass HUD already had.", kept) end
   end
   local gm = GM2()
   if gm then
@@ -646,7 +644,7 @@ function ns.ImportGatherData()
     for _, t in ipairs(flipped) do Try(gl.SetNodeTracking, gl, "worldmap", t, false) end
     if char then char.professionTrackingManual = manualBefore end
     if #flipped > 0 then
-      report[#report + 1] = "GatherLite had " .. table.concat(flipped, ", ") .. " tracking off for this character. CHUD switched it on only long enough to read the nodes, then put it back."
+      report[#report + 1] = "GatherLite had " .. table.concat(flipped, ", ") .. " tracking off for this character. Grand Compass HUD switched it on only long enough to read the nodes, then put it back."
     end
     report[#report + 1] = format("GatherLite: %d new herbs, %d new ore, %d new chests", counts.herb, counts.ore, counts.box)
     if counts.herb == 0 and counts.ore == 0 then report[#report + 1] = "GatherLite gave no new herbs or ore. Your existing nodes were kept." end
@@ -657,13 +655,13 @@ function ns.ImportGatherData()
   if skippedCity > 0 then report[#report + 1] = format("Skipped %d herb and ore points that were placed inside cities.", skippedCity) end
   local total = data.counts.herb + data.counts.ore + data.counts.box
   if total == 0 then
-    report[#report + 1] = "Nothing was imported. Your existing CHUD data was left as it was."
+    report[#report + 1] = "Nothing was imported. Your existing Grand Compass HUD data was left as it was."
     return report
   end
   db.gdata = data
   gmCache.sig = nil
   needRebuild, forceRebuild = true, true
-  report[#report + 1] = format("CHUD now holds %d herbs, %d ore and %d chests.", data.counts.herb, data.counts.ore, data.counts.box)
+  report[#report + 1] = format("Grand Compass HUD now holds %d herbs, %d ore and %d chests.", data.counts.herb, data.counts.ore, data.counts.box)
   data.report = table.concat(report, "\n")
   return report
 end
@@ -673,8 +671,8 @@ function ns.ImportGatherDataSafe()
   if ok and type(res) == "table" then return res end
   return { "Import failed: " .. tostring(res) }
 end
--- Deletes CHUD's imported copy of the herb, ore and chest data (the other addons' own data is never touched) and clears the bar.
--- Nothing imports by itself: the setup tour (/chud install) and the Refresh Gathering Data button are the only ways in.
+-- Deletes Grand Compass HUD's imported copy of the herb, ore and chest data (the other addons' own data is never touched) and clears the bar.
+-- Nothing imports by itself: the setup tour (/gcompass install) and the Refresh Gathering Data button are the only ways in.
 function ns.ClearGatherData()
   if not ns.db then return end
   ns.db.gdata = nil
@@ -688,15 +686,16 @@ local function IsVisited(key)
   return v ~= nil and GetTime() - v < (key:sub(1, 4) == "box:" and BOX_HOLD or VISIT_HOLD)
 end
 
--- Path guidance (Nav/Route.lua): the Next Node and the primary marker are chosen and aimed by walking route instead of straight line.
-local NavR = ns.NavRoute
--- Walking costs arrived for the Next Node's candidates: pick again at the next tick (at most once a second).
-NavR.onCosts = function()
-  if GetTime() - (NavR.lastRepick or 0) > 1 then NavR.lastRepick = GetTime(); forceRebuild = true end
+-- Walking routes (Path.lua): when Grand Navigator, Shortest Path Forever or PathLab is installed, the Next Node and the primary marker
+-- are chosen and aimed by walking route instead of straight line.
+local Path = ns.Path
+-- A walking price arrived for one of the Next Node's candidates: pick again at the next tick (at most once a second).
+Path.onPrice = function()
+  if GetTime() - (Path.lastRepick or 0) > 1 then Path.lastRepick = GetTime(); forceRebuild = true end
 end
 
--- The Next Node pointer: the nearest node not reached recently (of the chosen kind, or any). With path guidance on, nearest means
--- shortest walk (the nearest few by straight line are priced by the walking search in one pass); otherwise straight-line distance.
+-- The Next Node pointer: the nearest node not reached recently (of the chosen kind, or any). With a path provider in use, nearest means
+-- shortest walk (the nearest few by straight line are priced by the path provider); otherwise straight-line distance.
 -- The current one is kept only while it is within 15% + 10 yards of the nearest, so it does not flip between two nodes at a
 -- similar distance but never stays on a node that is clearly farther. Tick asks for a re-pick as soon as the nearest is further
 -- ahead than that.
@@ -711,41 +710,41 @@ local function NextNode(pm, list, prev)
   local only = db.mk_gnextKind
   if only ~= "herb" and only ~= "ore" and only ~= "box" then only = nil end
   local cur, curD
-  NavR.TopReset()
+  Path.TopReset()
   for i = 1, #list do
     local t = list[i]
     if (not only or t.kind == only) and not IsVisited(t.key) then
       local e, n = (t.x - px) * w, (t.y - py) * h
       local d = sqrt(e * e + n * n)
-      NavR.TopAdd(t, d)
+      Path.TopAdd(t, d)
       if prev and t.key == prev.key then cur, curD = t, d end
     end
   end
-  local topT, topD, topN = NavR.topT, NavR.topD, NavR.topN
+  local topT, topD, topN = Path.topT, Path.topD, Path.topN
   if topN == 0 then gnextT = nil; return end
   local best, bestD = topT[1], topD[1]   -- nearest by straight line
-  if NavR.On() then
-    local cont, pwx, pwy = NavR.PlayerWorld(pm, px, py)
-    if cont and NavR.HasData(cont) then
+  if Path.On() then
+    local cont, pwx, pwy = Path.PlayerWorld(pm, px, py)
+    if cont then
       local goals = {}
       for i = 1, topN do
-        local gc, gx, gy = NavR.TargetWorld(topT[i])
-        if gc == cont then goals[#goals + 1] = { key = topT[i].key, x = gx, y = gy } end
+        local gc, gx, gy = Path.TargetWorld(topT[i])
+        if gc == cont then goals[#goals + 1] = { key = topT[i].key, x = gx, y = gy, m = topT[i].mapID, u = topT[i].x, v = topT[i].y } end
       end
       if cur then   -- the current pointer is always priced, so the comparison below is fair
-        local gc, gx, gy = NavR.TargetWorld(cur)
+        local gc, gx, gy = Path.TargetWorld(cur)
         local present = false
         for i = 1, #goals do if goals[i].key == cur.key then present = true; break end end
-        if gc == cont and not present then goals[#goals + 1] = { key = cur.key, x = gx, y = gy } end
+        if gc == cont and not present then goals[#goals + 1] = { key = cur.key, x = gx, y = gy, m = cur.mapID, u = cur.x, v = cur.y } end
       end
       if #goals > 0 then
-        NavR.Costs(cont, goals, pwx, pwy)
-        -- Walking yards where the search has priced a node; the straight distance times a detour guess where it has not.
+        Path.Costs(cont, goals, pwx, pwy, pm, px, py)
+        -- Walking yards where the provider has priced a node; the straight distance times a detour guess where it has not.
         local function Eff(t, d)
-          local c = NavR.Cost(t.key)
+          local c = Path.Cost(t.key)
           if type(c) == "number" then return c end
           if c == false then return math.huge end   -- priced and unreachable on foot
-          return d * NavR.DETOUR
+          return d * Path.DETOUR
         end
         local bestT, bestE = best, Eff(best, bestD)
         for i = 2, topN do
@@ -776,9 +775,9 @@ local function NextNode(pm, list, prev)
 end
 
 -- Rare NPCs ------------------------------------------------------------------------------------
--- Spawn points and patrol paths come from CHUD's own RareData.lua (merged from RareScanner and Questie data, with permission;
+-- Spawn points and patrol paths come from Grand Compass HUD's own RareData.lua (merged from RareScanner and Questie data, with permission;
 -- see the credits in README.md). Nothing is read from another addon's files. When RareScanner is enabled, rares it has recorded
--- as killed are hidden until their respawn time. CHUD also records kills itself (your target dying, loot windows and kill XP messages).
+-- as killed are hidden until their respawn time. Grand Compass HUD also records kills itself (your target dying, loot windows and kill XP messages).
 local function RSInstalled()
   if not (C_AddOns and C_AddOns.GetAddOnInfo) then return false end
   local ok, name = pcall(C_AddOns.GetAddOnInfo, "RareScanner")
@@ -790,7 +789,7 @@ local function RSInstalled()
   return true
 end
 local rsCount
--- installed (RareScanner kill tracking available), data present, number of rares in CHUD's own table
+-- installed (RareScanner kill tracking available), data present, number of rares in Grand Compass HUD's own table
 function ns.RareStatus()
   local info = ns.RareData
   if info and not rsCount then
@@ -800,7 +799,7 @@ function ns.RareStatus()
   return RSInstalled(), info ~= nil, rsCount or 0
 end
 local rsIndex = {}
--- CHUD's own kill record: { [npcID] = time it comes back }. The respawn time is a guess (no published figure).
+-- Grand Compass HUD's own kill record: { [npcID] = time it comes back }. The respawn time is a guess (no published figure).
 local RARE_RESPAWN = 1800
 local rareIds
 -- Records a rare as killed, by NPC id or by name (looked up on the map you are on). Unknown NPCs are ignored.
@@ -822,7 +821,7 @@ function ns.NoteRareKill(id, name)
   db.rareKilled[id] = time() + RARE_RESPAWN
   needRebuild = true
 end
--- True while this rare is recorded as killed (by CHUD, or by RareScanner when it is installed) and has not yet respawned.
+-- True while this rare is recorded as killed (by Grand Compass HUD, or by RareScanner when it is installed) and has not yet respawned.
 local function RSKilled(id)
   local own = ns.db and ns.db.rareKilled and ns.db.rareKilled[id]
   if own then
@@ -881,25 +880,6 @@ local function AddRares(pm)
   end
 end
 
--- Optional: the Next Node is also set as the game's own map waypoint, which draws a pin (with distance) in the 3D world.
--- It replaces any waypoint of yours while on, and is cleared when the node is reached, skipped or the option is turned off.
-local wayKey
-local function SyncWaypoint()
-  local db = ns.db
-  if db and db.mk_world == true and gnextT and gnextT.key then
-    if wayKey ~= gnextT.key then
-      wayKey = gnextT.key
-      pcall(function()
-        C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(gnextT.mapID, gnextT.x, gnextT.y))
-        C_SuperTrack.SetSuperTrackedUserWaypoint(true)
-      end)
-    end
-  elseif wayKey then
-    wayKey = nil
-    pcall(C_Map.ClearUserWaypoint)
-  end
-end
-
 -- Adds herb, ore and chest nodes (imported data plus your recorded spots) and picks the Next Node pointer from them.
 local function AddNodes(pm)
   -- Spots you recorded yourself (herb, ore and Opening casts) behave like imported nodes: grouped, skippable, and part of the pointer.
@@ -926,7 +906,6 @@ local function AddNodes(pm)
     for i = 1, #list do if not IsVisited(list[i].key) then targets[#targets + 1] = list[i] end end   -- reached nodes leave the bar
     NextNode(pm, list, prevT)
   end
-  SyncWaypoint()
 end
 
 -- Corpse and party ----------------------------------------------------------------------------
@@ -1049,13 +1028,12 @@ function Rebuild()
   AddNodes(pm)
   if On("corpse") then AddCorpse(pm) end
   if On("party") then AddParty(pm) end
-  if ns.navTestT then targets[#targets + 1] = ns.navTestT end   -- the fake marker of /chud navtest, while it is up
   local keep = {}
   for i = 1, #targets do
     local t = targets[i]
-    if t.primary or t.focus or t.kind == "gnext" then keep[NavR.Key(t)] = true end
+    if t.primary or t.focus or t.kind == "gnext" then keep[Path.Key(t)] = true end
   end
-  NavR.Prune(keep)
+  Path.Prune(keep)
 end
 
 -- Bearing update (every TICK seconds) --------------------------------------------------------
@@ -1179,7 +1157,7 @@ local function Tick()
   local partyMoved = #partyT > 0 and RefreshParty()
   -- Standing still with the same targets: distances and bearings cannot have changed, so keep the last result.
   -- (tickNo and the active list are left alone, so the next real Tick still sees these icons as already drawn.)
-  if not tickDirty and not partyMoved and px and pm == tickPm and px == tickPX and py == tickPY and not NavR.Settling() then return end
+  if not tickDirty and not partyMoved and px and pm == tickPm and px == tickPX and py == tickPY and not Path.Settling() then return end
   -- Moved only a little since every target was last scanned: which icons are on the bar cannot meaningfully have changed,
   -- so only those icons are re-aimed. Every target is scanned again after RESCAN yards, or when anything else changed.
   local light = false
@@ -1294,7 +1272,7 @@ local function Tick()
   end
   for i = 1, #active do
     local t = active[i]
-    if t.kind == "gnext" or t.primary then NavR.AimTarget(t, pm, px, py) end
+    if t.kind == "gnext" or t.primary then Path.AimTarget(t, pm, px, py) end
     t.bearing = Bearing(t.east, t.north)
     -- Only worth a redraw if the icon is new to the bar, moved at least 0.15 degrees, or its 5-yard distance label changed.
     local d5 = DistStep(t, t.pdist or t.dist)
@@ -1330,7 +1308,7 @@ local KIND_LABEL = {
 }
 
 -- Clicking a quest icon focuses that quest by setting the game's super-tracked quest. Questie follows that
--- on its own (when its "follow super tracking" option is on); CHUD never writes to Questie.
+-- on its own (when its "follow super tracking" option is on); Grand Compass HUD never writes to Questie.
 local function Focusable(t)
   return t and t.questID and not t.primary and (t.kind == "objective" or t.kind == "turnin")
 end
@@ -1424,50 +1402,12 @@ local function GetIcon(i)
 end
 
 -- Sets an icon's texture and tint for its target.
--- CHUD's own icon set (the Experiments panel switches it on): high-resolution white badges that take their color from a tint.
-local ICON_DIR = "Interface\\AddOns\\CHUD\\media\\"
-local CHUD_ICON = { giver = "icon_giver", turnin = "icon_turnin", tracked = "icon_active", herb = "icon_herb", ore = "icon_ore",
-  box = "icon_chest", corpse = "icon_death" }
-local PARTY_ICON = { TANK = "icon_party_tank", HEALER = "icon_party_heal", DAMAGER = "icon_party_dps" }
--- Questie's objective type -> icon, following Questie's own art: slay a sword, loot a sack, event a magnifier, object a gear, talk a bubble.
-local OBJ_ICON = { [1] = "icon_obj_kill", [2] = "icon_obj_item", [3] = "icon_obj_event", [4] = "icon_obj_object", [5] = "icon_obj_talk",
-  [17] = "icon_obj_object" }
-local RING_ONLY_FALLBACK = { icon_obj_event = "icon_obj_item", icon_obj_object = "icon_obj_item", icon_obj_talk = "icon_obj_item" }   -- the ring style has no art for these
--- The file name (without folder) of CHUD's icon for a target, or nil when this kind keeps the game's icon.
-local function ChudIconFile(t)
-  local k = t.kind
-  if k == "objective" then return OBJ_ICON[t.qicon] or "icon_obj_item" end
-  if k == "party" then return PARTY_ICON[t.role] or "icon_party" end
-  return CHUD_ICON[k]
-end
--- Colors used when "Original Icon Colors" is on and CHUD's icon set is in use (the game's own colors do not exist for these).
-local CHUD_NATIVE = { giver = { 1, 0.82, 0 }, turnin = { 1, 0.82, 0 }, tracked = { 1, 0.82, 0 }, gnext = { 1, 0.82, 0 }, objective = { 1, 0.92, 0.62 },
-  herb = { 0.4, 1, 0.42 }, ore = { 1, 0.6, 0.18 }, box = { 0.45, 0.78, 1 }, corpse = { 0.72, 0.66, 0.9 } }
 local function ClassColor(t)
   local cc = t.classFile and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[t.classFile]
   if cc then return cc.r, cc.g, cc.b end
 end
 
--- CHUD's icon file for a target, or nil to use the game's. The Next Node pointer always gets CHUD's arrow, so it is not mistaken for
--- a map pin, except while the Screen Marker is on: it draws the game's map pin on screen and the bar icon is the same pin.
-local function ChudFor(t)
-  local db = ns.db
-  if not db then return nil end
-  if t.kind == "gnext" then return (not db.mk_world) and "icon_next" or nil end
-  return db.t_icons and ChudIconFile(t) or nil
-end
-local GNEXT_ARROW = 0.55   -- CHUD's arrow fills its whole tile, unlike the padded map pin, so it is drawn smaller
 local function SetIcon(tex, t)
-  local f = ChudFor(t)
-  if f then
-    local db = ns.db
-    -- The bold style when asked for; the pointer uses it too when the rest of the icon set is off.
-    if t.kind == "gnext" then
-      -- Two arrows: copper-gold art for Original Icon Colors, and a white shaded one that takes the icon color like the other icons.
-      f = db.mk_native and "icon_next" or "iconb_next"
-    elseif db.t_iconsB then f = "iconb_" .. f:sub(6) else f = RING_ONLY_FALLBACK[f] or f end   -- icon_giver -> iconb_giver
-    tex:SetTexture(ICON_DIR .. f .. ".tga"); tex:SetTexCoord(0, 1, 0, 1); return
-  end
   if t.file then tex:SetTexture(t.file); tex:SetTexCoord(0, 1, 0, 1); return end   -- Questie's own icon art
   local spec = ICON[t.kind] or {}
   local list = t.atlas and { t.atlas } or spec.atlases
@@ -1494,15 +1434,11 @@ local function Restyle(ic, t)
   local db = ns.db
   local c, native = db.mk_color, db.mk_native
   SetIcon(ic.tex, t)
-  local chud = ChudFor(t)
-  -- A fixed color for this icon: class color for party members (when on), or the per-kind color of CHUD's icons in native mode.
+  -- A fixed color for this icon: class color for party members (when on).
   local kr, kg, kb
   if t.kind == "party" and db.t_partyColor ~= false then kr, kg, kb = ClassColor(t) end
-  if not kr and native and chud and CHUD_NATIVE[t.kind] then kr, kg, kb = unpack(CHUD_NATIVE[t.kind]) end
-  if t.kind == "gnext" and chud and native then
-    ic.tex:SetDesaturated(false); ic.tex:SetVertexColor(1, 1, 1, 1); ic.tex:SetAlpha(1)   -- Original Icon Colors: the arrow's own copper-gold art
-  elseif kr then
-    ic.tex:SetDesaturated(not chud); ic.tex:SetVertexColor(kr, kg, kb, 1); ic.tex:SetAlpha(1)   -- not desaturated: CHUD's art is already white
+  if kr then
+    ic.tex:SetDesaturated(true); ic.tex:SetVertexColor(kr, kg, kb, 1); ic.tex:SetAlpha(1)
   elseif native then
     ic.tex:SetDesaturated(false); ic.tex:SetVertexColor(1, 1, 1, 1); ic.tex:SetAlpha(1)   -- the game's own colors
   else
@@ -1641,141 +1577,6 @@ end
 
 local lastLayoutAt = -1   -- GetTime() of the last LayoutMarkers, so FastTick does not repeat a layout done this frame
 local lastB, lastPpd, lastHalf, lastFade, lastZone   -- the compass's latest layout, so icons can be re-placed alone
--- Screen marker --------------------------------------------------------------------------------
--- The Next Node is set as the game's map waypoint (SyncWaypoint). The game keeps a navigation frame (C_Navigation.GetFrame)
--- at that waypoint's real position on screen, terrain height and camera included, so the beam and ring are drawn on it.
--- If the client has no such frame, a rough estimate from compass direction is used instead (horizontal only; height is a
--- guess). Drawn behind all other UI.
-local WM_MEDIA = "Interface\\AddOns\\CHUD\\media\\"
-local WM_SLICES = 12
-local wm
-local WorldColor
-local function NavPos()
-  local nf = C_Navigation and C_Navigation.GetFrame and Try(C_Navigation.GetFrame)
-  if not (type(nf) == "table" and nf.IsShown and nf:IsShown()) then return nil end
-  local x, y = nf:GetCenter()
-  if not (Num(x) and Num(y)) then return nil end
-  local sc = nf:GetEffectiveScale() / UIParent:GetEffectiveScale()
-  return x * sc, y * sc
-end
-local function WorldPlace(f)
-  local t = f.t
-  if not t then return end
-  local W, H = UIParent:GetWidth(), UIParent:GetHeight()
-  local xp, base, edge
-  local nx, ny = NavPos()
-  if nx then
-    xp, base = nx, ny
-    local m = 18
-    edge = xp < m or xp > W - m or base < 0 or base > H
-    if xp < m then xp = 14 elseif xp > W - m then xp = W - 14 end
-    if base < 0 then base = 0 elseif base > H * 0.85 then base = H * 0.85 end
-  else
-    xp, base, edge = f.axp, f.abase, f.aedge
-  end
-  if not xp then return end
-  local dist, scale = f.dist, H / 1080
-  local bw = edge and 12 or max(8, min(46, (2600 / max(dist, 12)) * scale))
-  f.beam:SetSize(bw, f.bh)
-  f.beam:ClearAllPoints(); f.beam:SetPoint("BOTTOM", f, "BOTTOMLEFT", xp, base)
-  if edge then
-    f.ringOn = false
-    f.ring:Hide(); f.pin:Hide(); f.fs:Hide()
-    if f.cA ~= f.edgeA then WorldColor(f, f.tr, f.tg, f.tb, f.edgeA) end
-  else
-    if f.cA ~= f.A then WorldColor(f, f.tr, f.tg, f.tb, f.A) end
-    local rw = max(24, min(170, (6200 / max(dist, 12)) * scale))
-    f.ring:SetSize(rw, rw * 0.42)
-    f.ring:ClearAllPoints(); f.ring:SetPoint("CENTER", f, "BOTTOMLEFT", xp, base)
-    f.ringA, f.ringOn = 0.55 + 0.4 * f.prox, true
-    f.ring:Show()
-    f.pin:ClearAllPoints(); f.pin:SetPoint("BOTTOM", f, "BOTTOMLEFT", xp, base + rw * 0.21)
-    f.pin:Show()
-    f.fs:ClearAllPoints(); f.fs:SetPoint("TOP", f, "BOTTOMLEFT", xp, base - rw * 0.21 - 2)
-    f.fs:Show()
-  end
-end
-WorldColor = function(f, r, g, b, A)
-  A = floor(A * 20 + 0.5) / 20
-  if f.cr == r and f.cg == g and f.cb == b and f.cA == A then return end
-  f.cr, f.cg, f.cb, f.cA = r, g, b, A
-  for i = 1, WM_SLICES do
-    local a = A * (1 - (i - 1) / WM_SLICES) ^ 1.6
-    local sl = f.slices[i]
-    sl.L:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0), CreateColor(r, g, b, a))
-    sl.R:SetGradient("HORIZONTAL", CreateColor(r, g, b, a), CreateColor(r, g, b, 0))
-  end
-  f.ring:SetVertexColor(r, g, b)
-  f.fs:SetTextColor(r, g, b, 1)
-end
-local function WorldMarker()
-  if wm then return wm end
-  local f = CreateFrame("Frame", nil, UIParent)
-  f:SetFrameStrata("BACKGROUND"); f:SetAllPoints(UIParent); f:Hide()
-  local beam = CreateFrame("Frame", nil, f)
-  beam:SetSize(20, 100)
-  f.beam, f.slices = beam, {}
-  for i = 1, WM_SLICES do
-    local L, R = beam:CreateTexture(nil, "ARTWORK"), beam:CreateTexture(nil, "ARTWORK")
-    L:SetTexture("Interface\\Buttons\\WHITE8X8"); R:SetTexture("Interface\\Buttons\\WHITE8X8")
-    f.slices[i] = { L = L, R = R }
-  end
-  f.ring = f:CreateTexture(nil, "ARTWORK"); f.ring:SetTexture(WM_MEDIA .. "ring.tga")
-  f.pin = f:CreateTexture(nil, "OVERLAY"); f.pin:SetSize(22, 22)
-  local ok = pcall(f.pin.SetAtlas, f.pin, "Waypoint-MapPin-Untracked")
-  if not ok or not f.pin:GetAtlas() then f.pin:SetTexture("Interface\\Icons\\INV_Misc_Map_01") end
-  f.fs = f:CreateFontString(nil, "OVERLAY"); f.fs:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
-  f:SetScript("OnUpdate", function(self)
-    if not (ns.root and ns.root:IsVisible()) then self:Hide(); return end
-    WorldPlace(self)   -- every frame: turning the camera moves the marker even when the compass does not change
-    if self.ringOn then self.ring:SetAlpha(self.ringA * (0.65 + 0.35 * math.sin(GetTime() * 3.2))) end
-  end)
-  wm = f
-  return f
-end
--- t = the Next Node target (or nil), b = the compass heading in degrees.
-function ns.UpdateWorldMarker(t, b)
-  local db = ns.db
-  if not (t and t.bearing and t.dist and db and db.mk_world == true and db.mk_gnext ~= false) then
-    if wm and wm:IsShown() then wm:Hide(); wm.t = nil end
-    return
-  end
-  local f = WorldMarker()
-  local W, H = UIParent:GetWidth(), UIParent:GetHeight()
-  if not (W and H and H > 0) then return end
-  local c = db.cardinalColor or { 1, 0.82, 0, 1 }
-  local dist = t.dist
-  f.t, f.dist = t, dist
-  f.prox = max(0, min(1, (200 - dist) / 200))
-  f.A = 0.35 + 0.30 * f.prox
-  f.edgeA = f.A * 0.6
-  f.tr, f.tg, f.tb = c[1], c[2], c[3]
-  f.bh = H * 0.30
-  if f.sliceH ~= f.bh then
-    f.sliceH = f.bh
-    local sh = f.bh / WM_SLICES
-    for i = 1, WM_SLICES do
-      local y, sl, beam = (i - 1) * sh, f.slices[i], f.beam
-      sl.L:ClearAllPoints(); sl.R:ClearAllPoints()
-      sl.L:SetPoint("BOTTOMLEFT", beam, "BOTTOMLEFT", 0, y); sl.L:SetPoint("TOPRIGHT", beam, "BOTTOM", 0, y + sh)
-      sl.R:SetPoint("BOTTOMLEFT", beam, "BOTTOM", 0, y); sl.R:SetPoint("TOPRIGHT", beam, "BOTTOMRIGHT", 0, y + sh)
-    end
-  end
-  f.fs:SetText(format("%s  %d yd", t.nodeName or "Node", floor(dist + 0.5)))
-  -- Fallback estimate, used only when the client has no navigation frame: a pinhole camera 90 degrees wide at 4:3.
-  local rel = ((t.bearing - b + 540) % 360) - 180
-  local edge = abs(rel) >= 85
-  local xp
-  if not edge then
-    xp = W / 2 + (math.tan(math.rad(rel)) / (0.75 * (W / H))) * (W / 2)
-    if xp < 24 or xp > W - 24 then edge = true end
-  end
-  if edge then xp = (rel > 0) and (W - 14) or 14 end
-  f.axp, f.abase, f.aedge = xp, H * (0.25 + 0.15 * max(0, min(1, (dist - 10) / 110))), edge
-  if not f:IsShown() then f:Show() end
-  WorldPlace(f)
-end
-
 -- Demo markers for the setup tour: twelve fake icons, one every 30 degrees all the way around, so some are on the bar whichever
 -- way you face. Used in place of the real ones only while the tour is open (ns.SetDemoMarkers), and never saved or acted on.
 local DEMO_KINDS = { "gnext", "herb", "ore", "box", "giver", "herb", "rare", "ore", "tracked", "box", "objective", "herb" }
@@ -1786,24 +1587,10 @@ for i, kind in ipairs(DEMO_KINDS) do
     primary = (kind == "gnext") or nil }
 end
 for _, t in ipairs(demo) do if not t.gather then demoNextOnly[#demoNextOnly + 1] = t end end   -- the same set without herbs, ore and chests
--- A crowded set for the Experiments panel: fifteen icons within about 20 degrees of where you face (`off` is relative to your heading),
--- including party members with roles and classes, so overlap, layering, party scaling and icon sets can be judged.
-local crowd, crowdOn = {
-  { "gnext", 0, 70, primary = true }, { "party", -3, 25, role = "TANK", classFile = "WARRIOR" },
-  { "party", 0, 60, role = "HEALER", classFile = "PRIEST" }, { "party", 3, 140, role = "DAMAGER", classFile = "MAGE" },
-  { "party", 5, 220, classFile = "ROGUE" }, { "giver", -6, 90 }, { "turnin", -2, 110 }, { "objective", 2, 80, qicon = 1 },
-  { "objective", 6, 150, qicon = 4 }, { "objective", -5, 130, qicon = 5 }, { "objective", 9, 170, qicon = 3 }, { "herb", -8, 45, gather = true }, { "ore", -4, 160, gather = true }, { "box", 8, 100, gather = true },
-  { "tracked", 1, 300 }, { "corpse", -10, 400 }, { "rare", 4, 200 },
-}, false
-for i, e in ipairs(crowd) do
-  crowd[i] = { kind = e[1], off = e[2], dist = e[3], primary = e.primary, role = e.role, classFile = e.classFile, qicon = e.qicon,
-    gather = e.gather, bearing = 0, label = (e[1] == "party") and ({ "Tank", "Healer", "Mage", "Rogue" })[(i == 2 and 1) or (i == 3 and 2) or (i == 4 and 3) or 4] or nil }
-end
--- Turns the demo markers on or off and redraws. `isCrowd` picks the crowded set from the Experiments panel.
-function ns.SetDemoMarkers(on, isCrowd)
+-- Turns the demo markers on or off and redraws.
+function ns.SetDemoMarkers(on)
   on = on and true or false
-  crowdOn = on and isCrowd and true or false
-  if demoOn == on and not isCrowd then return end
+  if demoOn == on then return end
   demoOn = on
   for _, ic in ipairs(icons) do ic.t = nil end   -- every icon is restyled for whatever it shows next
   if ns.Redraw then ns.Redraw() end
@@ -1813,8 +1600,7 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
   lastB, lastPpd, lastHalf, lastFade, lastZone = b, ppd, half, fade, fadeZone
   -- The setup tour shows the demo set instead of the real icons, without the other herbs, ore and chests when Only Show Next Node is on.
   local ndb = ns.db
-  local active = demoOn and (crowdOn and crowd or ((ndb.mk_gnext ~= false and ndb.mk_gnextOnly == true) and demoNextOnly or demo)) or active
-  if demoOn and crowdOn then for _, t in ipairs(crowd) do t.bearing = (b + t.off) % 360 end end
+  local active = demoOn and ((ndb.mk_gnext ~= false and ndb.mk_gnextOnly == true) and demoNextOnly or demo) or active
   lastLayoutAt = GetTime()
   local db = ns.db
   local base = db.mk_size or 16
@@ -1823,33 +1609,28 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
   local outside = db.mk_outside
   local dir = outside and OutsideDir() or 0   -- +1 above the bar, -1 below it
   local shown = 0
-  local hintT
   local layerBase = ns.contentTop:GetFrameLevel()
   for i = 1, #active do
     local t = active[i]
     local x = (((t.bearing - b + 540) % 360) - 180) * ppd
-    if t.kind == "gnext" then hintT = t end
     -- An icon past the end of the bar is never drawn (only the primary one is pinned to the edge), so skip all its work.
     if t.primary or abs(x) <= half then
     local ic = GetIcon(shown + 1)
     -- Drawing order: the Next Node on top, then the corpse and tracked quest, party, quest icons, rares and treasures, nodes at the
     -- bottom; within a group the nearer icon is above the farther one. (Without a level, frames draw in the order they were
     -- created, which put the farthest icons over the nearest.)
-    local lvl = layerBase + 1
-    if db.t_layer ~= false then
-      -- Top to bottom: quest icons (objectives, turn-ins, givers), the Next Node, the tracked quest and corpse, party members,
-      -- rares and treasures, then gathering nodes.
-      local pr = (FADE_RANGE[t.kind] and 6) or (t.kind == "gnext" and 5) or (t.primary and 4) or (t.kind == "party" and 3)
-        or ((t.kind == "rare" or t.kind == "treasure") and 1) or (t.gather and 0) or 1
-      lvl = layerBase + 1 + pr * 40 + (39 - min(i, 39))
-    end
+    local lvl
+    -- Top to bottom: quest icons (objectives, turn-ins, givers), the Next Node, the tracked quest and corpse, party members,
+    -- rares and treasures, then gathering nodes.
+    local pr = (FADE_RANGE[t.kind] and 6) or (t.kind == "gnext" and 5) or (t.primary and 4) or (t.kind == "party" and 3)
+      or ((t.kind == "rare" or t.kind == "treasure") and 1) or (t.gather and 0) or 1
+    lvl = layerBase + 1 + pr * 40 + (39 - min(i, 39))
     if ic.lvl ~= lvl then ic.lvl = lvl; ic:SetFrameLevel(lvl) end
     local size, dim = base, 1
     if t.primary and t.kind ~= "corpse" and t.kind ~= "gnext" then   -- the corpse is pinned like a primary but sized like a normal icon, and shrinks with distance
       size = min(base * FOCUS_SCALE, maxSize)
     elseif t.kind == "gnext" then
       size = min(52, base * (db.mk_gnextScale or 1.6))   -- the Next Node is meant to be seen first, so it is larger than other icons
-      if ChudFor(t) then size = size * GNEXT_ARROW end
     elseif FADE_RANGE[t.kind] then
       -- Quest givers and objectives shrink and fade the farther away they are; each has its own distance.
       local spec = FADE_RANGE[t.kind]
@@ -1859,7 +1640,7 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
       -- Nodes are small and faint far away and grow as you close in, over the last 150 yards.
       local f = min(t.dist / 150, 1)
       size, dim = base * (1.15 - 0.55 * f), 1 - 0.3 * f
-    elseif t.kind == "party" and db.t_partyScale ~= false then
+    elseif t.kind == "party" then
       -- Party members are shown at any distance, but shrink with it: full size up close, 55% at 300 yards and beyond.
       size = max(6, base * (1 - 0.45 * min(t.dist / 300, 1)))
     elseif depth and t.limit and t.limit > 0 then
@@ -1935,7 +1716,6 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
     end   -- of: on the bar, or primary
   end
   ns.UpdateNodeHint()
-  ns.UpdateWorldMarker(not demoOn and hintT or nil, b)   -- no screen marker for a fake node
   for i = shown + 1, #icons do   -- hiding the icon hides its glow too
     local ic = icons[i]
     if ic.on then ic.on = false; ic:Hide() end
@@ -1963,7 +1743,7 @@ local function FastTick(gliding)
   end
   if not near then return end
   local px, py = XY(Try(C_Map.GetPlayerMapPosition, lastPm, "player"))
-  if not px or (px == lastPX and py == lastPY and not gliding and not NavR.Settling()) then return end
+  if not px or (px == lastPX and py == lastPY and not gliding and not Path.Settling()) then return end
   lastPX, lastPY = px, py
   for i = 1, #active do
     local t = active[i]
@@ -1971,7 +1751,7 @@ local function FastTick(gliding)
     if tx then
       local dist, east, north = Dist(tx, ty, px, py, lastW, lastH)
       t.dist, t.east, t.north = dist, east, north
-      if t.kind == "gnext" or t.primary then NavR.AimTarget(t, lastPm, px, py) end   -- keep following the walking route
+      if t.kind == "gnext" or t.primary then Path.AimTarget(t, lastPm, px, py) end   -- keep following the walking route
       t.bearing = Bearing(t.east, t.north)
       t.drawn, t.drawnD = t.bearing, DistStep(t, t.pdist or dist)   -- keep Tick's change detection in step
     end
@@ -2013,51 +1793,27 @@ local function Record(p)
   local w, h = Try(C_Map.GetMapWorldSize, pm)
   if not (x and Num(w) and Num(h) and w > 0) then return end
   -- A node of another addon within reach of this gather counts as reached, so the Next Node pointer moves on.
-  -- The nearest one is also the answer to "did CHUD already know this node": gathering range is 5 yards and the node data is
-  -- rounded to a few yards, so a node within MATCH_R counts as the same one.
-  local nearest = math.huge
   for i = 1, #gmCache.list do
     local t = gmCache.list[i]
     if t.kind == p.kind and t.mapID == pm then
       local dx, dy = (t.x - x) * w, (t.y - y) * h
-      local d2 = dx * dx + dy * dy
-      if d2 < nearest then nearest = d2 end
-      if d2 <= 20 * 20 then MarkVisited(t.key); needRebuild = true end
+      if dx * dx + dy * dy <= 20 * 20 then MarkVisited(t.key); needRebuild = true end
     end
   end
-  nearest = math.sqrt(nearest)
   db.nodes = db.nodes or {}
   local byKind = db.nodes[p.kind]; if not byKind then byKind = {}; db.nodes[p.kind] = byKind end
   local list = byKind[pm]; if not list then list = {}; byKind[pm] = list end
-  local nearestOwn = math.huge
   for i = 1, #list do
     local n = list[i]
     local dx, dy = (n.x - x) * w, (n.y - y) * h
-    local d = math.sqrt(dx * dx + dy * dy)
-    if d < nearestOwn then nearestOwn = d end
-    if d <= DEDUPE then
+    if dx * dx + dy * dy <= DEDUPE * DEDUPE then
       n.name = p.name or n.name
-      if db.t_nodeStats then print(("|cff66ccffCHUD|r %s: known (your earlier gather, %.0f yd)"):format(p.kind, d)) end
       return
     end
-  end
-  local known = nearest <= MATCH_R
-  if db.t_nodeStats then
-    print(("|cff66ccffCHUD|r %s: nearest data node %s, nearest own gather %s -> %s"):format(p.kind,
-      nearest < math.huge and ("%.1f yd"):format(nearest) or "none", nearestOwn < math.huge and ("%.1f yd"):format(nearestOwn) or "none",
-      known and "known" or "NEW"))
   end
   if #list >= MAX_NODES then table.remove(list, 1) end   -- drop the oldest
   list[#list + 1] = { x = floor(x * 1e5 + 0.5) / 1e5, y = floor(y * 1e5 + 0.5) / 1e5, name = p.name }
   needRebuild = true
-  -- A flourish only for a node nothing knew about, and only when some node data was loaded to compare against (an empty list
-  -- would make every gather look new). At most one every 2 seconds.
-  local now = GetTime()
-  if not known and #gmCache.list > 0 and db.t_nodeFx ~= false and now - lastNewFx > 2 and ns.NodeReached then
-    lastNewFx = now
-    ns.NodeReached("New " .. (({ herb = "Herb", ore = "Ore", box = "Chest" })[p.kind] or "Node") .. " Logged", { 0.4, 1, 0.55 })
-    pcall(PlaySound, 856)
-  end
 end
 
 -- Events and timing ---------------------------------------------------------------------------
@@ -2147,13 +1903,13 @@ function ns.MarkerDebug()
   local db = ns.db
   local pm = Try(C_Map.GetBestMapForUnit, "player")
   local x, y = XY(pm and Try(C_Map.GetPlayerMapPosition, pm, "player"))
-  print("CHUD markers: map", tostring(pm), "| position", x and format("%.3f, %.3f", x, y) or "unavailable",
+  print("Grand Compass HUD markers: map", tostring(pm), "| position", x and format("%.3f, %.3f", x, y) or "unavailable",
     "| targets", #targets, "| on compass", #active)
   local counts = {}
   for _, t in ipairs(targets) do counts[t.kind] = (counts[t.kind] or 0) + 1 end
   for k, n in pairs(counts) do print("  ", k, n) end
-  print("CHUD path guidance:", NavR.On() and "on" or "off", "| walking data for this continent:", tostring(NavR.HasData(pm and x and (NavR.PlayerWorld(pm, x, y)))))
-  for _, line in ipairs(NavR.Status()) do print("  ", line) end
+  print("Grand Compass HUD walking routes:", Path.On() and "on" or "off")
+  for _, line in ipairs(Path.Status()) do print("  ", line) end
   local rec = {}
   for _, kind in ipairs({ "herb", "ore", "box" }) do
     local n = 0
@@ -2254,8 +2010,8 @@ function ns.MarkerDebug()
   print("  quest area glow:", AreaApi() and "supported" or "not supported by this client")
 end
 
--- /chud debug probe: read-only report of which APIs and companion addons this client actually offers -------------
--- Prints values only; changes nothing. Meant for deciding what CHUD can safely build (corpse, party, gathering data...).
+-- /gcompass debug probe: read-only report of which APIs and companion addons this client actually offers -------------
+-- Prints values only; changes nothing. Meant for deciding what Grand Compass HUD can safely build (corpse, party, gathering data...).
 function ns.Probe()
   local function show(v)
     if issecretvalue and issecretvalue(v) then return "<secret>" end
@@ -2279,7 +2035,7 @@ function ns.Probe()
     return r[2], r[3]
   end
   local pm = Try(C_Map.GetBestMapForUnit, "player")
-  print("CHUD probe | map", tostring(pm), "| ghost", tostring(UnitIsGhost("player")), "| dead", tostring(UnitIsDead("player")),
+  print("Grand Compass HUD probe | map", tostring(pm), "| ghost", tostring(UnitIsGhost("player")), "| dead", tostring(UnitIsDead("player")),
     "| instance", tostring(IsInInstance and select(1, IsInInstance())), "| faction", tostring(UnitFactionGroup("player")))
   print("Secret values: issecretvalue", type(issecretvalue), "| C_Secrets", type(C_Secrets))
 
@@ -2307,7 +2063,7 @@ function ns.Probe()
     call("  UnitPosition(" .. u .. ")", UnitPosition, u)
     call("  UnitInRange(" .. u .. ")", UnitInRange, u)
   end
-  if n == 0 then print("  (join a party and run /chud debug probe again to test the position calls)") end
+  if n == 0 then print("  (join a party and run /gcompass debug probe again to test the position calls)") end
   call("player GetPlayerMapPosition", C_Map.GetPlayerMapPosition, pm, "player")
   call("player UnitPosition", UnitPosition, "player")
 
@@ -2367,11 +2123,11 @@ function ns.Probe()
     print("  GatherLite:GetNodes() ->", type(nodes), "| top-level groups", #kinds > 0 and table.concat(kinds, " ") or "none")
     call("GatherLite:GetNodeObject(324)", function() local o = GL:GetNodeObject(324); return o and (o.name or o.type) end)
   end
-  print("CHUD probe done. Copy the output and paste it back.")
+  print("Grand Compass HUD probe done. Copy the output and paste it back.")
 end
 
--- GatherMate2 investigation (/chud debug gm) -----------------------------------------------------------------------------
--- Read only. Reports whether GatherMate2 and its data addon are usable from CHUD: the API, how many nodes the live
+-- GatherMate2 investigation (/gcompass debug gm) -----------------------------------------------------------------------------
+-- Read only. Reports whether GatherMate2 and its data addon are usable from Grand Compass HUD: the API, how many nodes the live
 -- database holds, whether the data addon's Forever data has been imported, and the nearest nodes to the player.
 function ns.GMProbe()
   local function loaded(name) return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name) or false end

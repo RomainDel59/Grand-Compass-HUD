@@ -1,22 +1,36 @@
-CHUD (unreleased)
+Grand Compass HUD 1.0.4
 
-Path Guidance. CHUD now has its own walking map of Eastern Kingdoms and Kalimdor, with no other addon needed. The Next Node pointer is the node with the shortest walk instead of the nearest in a straight line. The Next Node, the tracked quest and your map waypoint aim the compass along the walking route, so the bar points around cliffs, water and buildings, and their distance shows the walking yards left. Routes cross zones on a continent; other continents keep the straight-line pointer. The compass aims at the next corner of the route, which is replanned only when you leave it. Path Guidance is experimental and off by default: turn it on in the Experiments panel (the Experiments button at the bottom of the right-click marker menu), where Path On Minimap draws the route on the minimap and Path tuning opens the tuning window. The code is derived from ShortestPathForever (GPL-3.0-or-later); see NOTICE.md and docs/PATHING_PORT.md. A hidden /chud navtest command plans three real routes from where you stand and puts a fake quest marker on the bar for 90 seconds, to check the guidance in game. New folder: Nav (about 30 MB, so the addon is larger and loads a little slower).
+Renamed. CHUD is now Grand Compass HUD (folder GrandCompassHUD, command /gcompass). Settings and saved themes carry over once from the old save file; see Upgrading in the README. Theme codes made before the rename still import. Delete the old CHUD folder.
 
-Experiments. The Tests button is now Experiments. It also holds Path Guidance, Path On Minimap, Path tuning and the Screen Marker, which are off by default. The Settings button and page are named Theme Settings.
+Walking routes now come from other addons. The built-in walking map and route engine are gone. With Grand Navigator, Shortest Path Forever or PathLab installed, the Next Node is the node with the shortest walk and the Next Node and tracked quest aim along the route. Grand Navigator is preferred; a chat line at login says when more than one is switched on; the setup tour has a Walking routes page and the choice sits under Data Sources in the marker menu, next to Copy URL buttons for GatherLite, GatherMate2, GatherMate2_Data, Grand Navigator, Shortest Path Forever and PathLab. Without one, markers point in a straight line.
+
+Edit Mode. While the game's Edit Mode is open, the bar shows the same blue box as the game's own elements. Click it to select it and drag it to move it. Unlocking the bar also draws a green outline around it.
+
+Fixed. XP/h in the tooltip never showed a value because the kill message was never matched. It now counts kill XP over the last 10 minutes.
+
+XP tooltip. Thin border lines in the Border Lines color on all four sides, fading out past the corners, and larger corner pieces.
+
+Removed. Grand Compass HUD's own icon art, including the Next Node arrow, which now uses the game's map pin like the other icons. The Experiments panel, the Screen Marker, Path Guidance, the minimap and world map path, Path tuning, the New Node Effect, the node match distance print and the crowded demo bar. Icon layering by importance and party icons shrinking with distance are always on.
+
+Grand Compass HUD 1.0.3
+
+Path Guidance. Grand Compass HUD now has its own walking map of Eastern Kingdoms and Kalimdor, with no other addon needed. The Next Node pointer is the node with the shortest walk instead of the nearest in a straight line. The Next Node, the tracked quest and your map waypoint aim the compass along the walking route, so the bar points around cliffs, water and buildings, and their distance shows the walking yards left. Routes cross zones on a continent; other continents keep the straight-line pointer. The compass aims at the next corner of the route, which is replanned only when you leave it. Path Guidance is experimental and off by default: turn it on in the Experiments panel (the Experiments button at the bottom of the right-click marker menu), where Path On Minimap draws the route on the minimap and Path tuning opens the tuning window. The code is derived from ShortestPathForever (GPL-3.0-or-later); see NOTICE.md and docs/PATHING_PORT.md. A hidden /gcompass navtest command plans three real routes from where you stand and puts a fake quest marker on the bar for 90 seconds, to check the guidance in game. New folder: Nav (about 30 MB, so the addon is larger and loads a little slower).
+
+Experiments. The Tests button is now Experiments. It also holds Path Guidance, Path On Minimap and Path tuning, which are off by default. The Settings button and page are named Theme Settings.
 
 Defaults. Marker icons keep the game's own colors instead of the theme tint, and party icons take their class color (Party Class Colors, now in the marker menu under Icon Style). Saves from earlier builds are moved to these once, and Path Guidance and Path On Minimap are switched off once; both stay as you set them afterwards.
 
-License. CHUD is now released under GPL-3.0-or-later, up from MIT, so it can include GPL-licensed data from other addons and work without them. Versions up to 1.0.1 stay under MIT. NOTICE.md lists everything included from outside.
+License. Grand Compass HUD is now released under GPL-3.0-or-later, up from MIT, so it can include GPL-licensed data from other addons and work without them. Versions up to 1.0.1 stay under MIT. NOTICE.md lists everything included from outside.
 
 Distance counter. The yard counter under the Next Node pointer, the pointer text and party icons now count every yard instead of steps of 5. Other icons keep 5-yard steps.
 
 Faster Node Not Here. The wait before a missing node is reported is halved, from 1 second to half a second after you get within 9 yards (the check radius was 12).
 
-Next Node arrow. The Next Node pointer on the bar is now a faceted CHUD arrow with a drop shadow, about half the size of the old pin, instead of the game's map pin, so it is not confused with a map marker. It takes the icon color like the other icons; with Original Icon Colors on it is a copper-gold coin color instead. While the Screen Marker is on, the bar icon goes back to the game's pin, since the Screen Marker draws that same pin. New files (icon_next, iconb_next).
+Next Node arrow. The Next Node pointer on the bar is now a faceted Grand Compass HUD arrow with a drop shadow, about half the size of the old pin, instead of the game's map pin, so it is not confused with a map marker. It takes the icon color like the other icons; with Original Icon Colors on it is a copper-gold coin color instead. New files (icon_next, iconb_next).
 
 Switch Message checkbox. "Switching to nearer node" can be turned off with the Switch Message checkbox next to Only Next Node.
 
-Bold icon style. A second look for the CHUD icon set, in the Tests panel: bold silhouettes with a dark outline, top-left shading and no ring, filling the whole icon so shapes stay readable at small sizes. Quest objectives follow Questie's art: a sword for kills, a sack for loot, a gear for objects, a magnifier for events and a speech bubble for talk. Party roles are a shield, a plus and a lightning bolt. The files (media\iconb_*.tga) are new, so the game needs a full restart to load them.
+Bold icon style. A second look for the Grand Compass HUD icon set, in the Tests panel: bold silhouettes with a dark outline, top-left shading and no ring, filling the whole icon so shapes stay readable at small sizes. Quest objectives follow Questie's art: a sword for kills, a sack for loot, a gear for objects, a magnifier for events and a speech bubble for talk. Party roles are a shield, a plus and a lightning bolt. The files (media\iconb_*.tga) are new, so the game needs a full restart to load them.
 
 Longer marker ranges. Max Distance now defaults to 800 yards (was 500) and Questie Max Distance to 1200 (was 600). The Max Distance, Questie Max Distance, Objective Fade Distance and Giver Fade Distance sliders all go up to 2200. A range still at the old default is moved to the new one once; a range you set yourself is kept.
 
@@ -30,19 +44,19 @@ Icon layering. Icons on the bar are layered by importance: quest icons (objectiv
 
 Party icons. Party members are always shown and get smaller the farther away they are (55 percent at 300 yards and beyond). They take their class color.
 
-Experiments panel (formerly Tests). The Experiments button at the bottom of the right-click marker menu opens switches for features still being worked on (Path Guidance, Screen Marker, layering, party shrink, CHUD icon set, new node effect, node match printing) and a crowded demo bar for judging overlap. Each can be turned off.
+Experiments panel (formerly Tests). The Experiments button at the bottom of the right-click marker menu opens switches for features still being worked on (Path Guidance, layering, party shrink, Grand Compass HUD icon set, new node effect, node match printing) and a crowded demo bar for judging overlap. Each can be turned off.
 
-CHUD icon set (optional, in Tests). New 128 px icons for quest givers, turn-ins, quest items, kill objectives, party members (neutral, tank, healer, damage), herbs, ore, chests, the tracked quest and your corpse. They are new files, so the game needs a full restart, not /reload, to load them.
+Grand Compass HUD icon set (optional, in Tests). New 128 px icons for quest givers, turn-ins, quest items, kill objectives, party members (neutral, tank, healer, damage), herbs, ore, chests, the tracked quest and your corpse. They are new files, so the game needs a full restart, not /reload, to load them.
 
-New node log. When you gather a herb, vein or chest that is not within 8 yards of any node CHUD already has (imported data, other addons, or your earlier gathers within 15 yards), it is saved and a short "New Herb Logged" message plays. Nodes already known stay quiet. The effect is a Tests switch.
+New node log. When you gather a herb, vein or chest that is not within 8 yards of any node Grand Compass HUD already has (imported data, other addons, or your earlier gathers within 15 yards), it is saved and a short "New Herb Logged" message plays. Nodes already known stay quiet. The effect is a Tests switch.
 
-CHUD 1.0.1
+Grand Compass HUD 1.0.1
 
-RareScanner loading warning. CHUD no longer lists a file from RareScanner in its own load list, which made the game print "Error loading RareScanner/Tables/NpcInfoTables.lua" for anyone without RareScanner. Rare NPC spawn points and patrol paths are now built into CHUD in a single data file (RareData.lua), merged from the RareScanner and Questie databases with permission. No other addon is needed for rare markers. CHUD records your rare kills itself and hides those rares for 30 minutes. RareScanner is not needed; its kill records are honored too when it is installed.
+RareScanner loading warning. Grand Compass HUD no longer lists a file from RareScanner in its own load list, which made the game print "Error loading RareScanner/Tables/NpcInfoTables.lua" for anyone without RareScanner. Rare NPC spawn points and patrol paths are now built into Grand Compass HUD in a single data file (RareData.lua), merged from the RareScanner and Questie databases with permission. No other addon is needed for rare markers. Grand Compass HUD records your rare kills itself and hides those rares for 30 minutes. RareScanner is not needed; its kill records are honored too when it is installed.
 
-Taint. CHUD no longer asks the game to rebuild its status bars when the default XP bar is shown again. Calling that from an addon taints the game's code and can block protected actions such as entering Edit Mode.
+Taint. Grand Compass HUD no longer asks the game to rebuild its status bars when the default XP bar is shown again. Calling that from an addon taints the game's code and can block protected actions such as entering Edit Mode.
 
-XP edge wave. The bright line at the end of the XP fill now ripples like the surface of a liquid. It has an XP Edge Wave checkbox in the Experience Bar settings, and /chud xpwave still toggles it. The wave is saved with themes, and every built-in theme has it on.
+XP edge wave. The bright line at the end of the XP fill now ripples like the surface of a liquid. It has an XP Edge Wave checkbox in the Experience Bar settings, and /gcompass xpwave still toggles it. The wave is saved with themes, and every built-in theme has it on.
 
 Switching to nearer node. When the pointer moves off a node you had not reached because a nearer one turned up, the same short message that shows Node Reached says "Switching to nearer node" (at most every 3 seconds).
 
@@ -56,7 +70,7 @@ Icon Update Rate. The default is now 24 updates per second (was 12), for smoothe
 
 Simpler right-click menu. The menu now groups its options under Quests & Party, Rares & Treasures, Gathering, Highlight Node and Screen Marker (beta), with Data Sources and Refresh Gathering Data at the bottom. Everything else (Questie, display, icon style, party, fading, Delete Imported Gathering Data) sits behind an Advanced button, and the choice is remembered. Saved themes are listed above the built-in ones.
 
-Theme import and export. Export shows a copyable code for the selected theme or your current look. Import adds a theme from a code into your Saved list. Codes are read by CHUD's own parser, only known theme settings are accepted, and fonts are not imported.
+Theme import and export. Export shows a copyable code for the selected theme or your current look. Import adds a theme from a code into your Saved list. Codes are read by Grand Compass HUD's own parser, only known theme settings are accepted, and fonts are not imported.
 
 Known Spawns. The extra checkbox in Data Sources is renamed and explained: it adds the built-in rare spawn points and patrol paths to the game's own live rare markers.
 
@@ -64,21 +78,21 @@ Rare patrol paths. A rare with a long patrol path (14 points for the Sewer Beast
 
 Herbs and ore inside cities. Some source data places herb and ore points inside capital cities, which showed phantom icons on the bar. A refresh now skips them. Chests are unaffected.
 
-Refresh Gathering Data and GatherLite tracking. GatherLite only loads herbs, ore or chests while that type is tracked for your character, so a refresh could come back empty. CHUD now switches an untracked type on just long enough to read it and puts it back as it was. A refresh also only adds nodes now. It carries over everything CHUD already holds, so a source that returns nothing at that moment no longer wipes your herbs and ore. Delete Imported Data is the way to clear them.
+Refresh Gathering Data and GatherLite tracking. GatherLite only loads herbs, ore or chests while that type is tracked for your character, so a refresh could come back empty. Grand Compass HUD now switches an untracked type on just long enough to read it and puts it back as it was. A refresh also only adds nodes now. It carries over everything Grand Compass HUD already holds, so a source that returns nothing at that moment no longer wipes your herbs and ore. Delete Imported Data is the way to clear them.
 
-Highlight Node and NPC nameplates. Highlight Node stays on by default. It uses the game's soft interact targeting, which also puts a nameplate on nearby NPCs you can interact with. CHUD now says so on the setup tour's data page, when you turn the option on, and in its tooltip. Turn it off to stop the nameplates; your own game settings are put back.
+Highlight Node and NPC nameplates. Highlight Node stays on by default. It uses the game's soft interact targeting, which also puts a nameplate on nearby NPCs you can interact with. Grand Compass HUD now says so on the setup tour's data page, when you turn the option on, and in its tooltip. Turn it off to stop the nameplates; your own game settings are put back.
 
-CHUD 1.0
+Grand Compass HUD 1.0
 
-Gathering nodes. Herbs, ore and chests now come from GatherLite (recommended, it has all three) or GatherMate2 with GatherMate2_Data (herbs and ore), plus the spots you gather yourself. CHUD imports them into its own saved copy only when you ask (in the setup tour or with the Refresh Gathering Data button), so it keeps working if you remove them later. Delete Imported Data erases the copy. The nearest 8 of each kind show on the bar, bigger as you get closer. If both addons are on, the menu suggests turning GatherMate2 off because they overlap.
+Gathering nodes. Herbs, ore and chests now come from GatherLite (recommended, it has all three) or GatherMate2 with GatherMate2_Data (herbs and ore), plus the spots you gather yourself. Grand Compass HUD imports them into its own saved copy only when you ask (in the setup tour or with the Refresh Gathering Data button), so it keeps working if you remove them later. Delete Imported Data erases the copy. The nearest 8 of each kind show on the bar, bigger as you get closer. If both addons are on, the menu suggests turning GatherMate2 off because they overlap.
 
 Next Node pointer. One large pointer for the nearest herb, ore or chest you have not visited, with a button to limit it to one kind. Being within 12 yards for half a second counts as a visit, even if you leave the radius again. Visited and skipped nodes return after 10 minutes (chests 20). Right-click any node to skip it.
 
-Off-bar pointer. When the Next Node is outside the bar it stays pinned to the edge at no less than 65% opacity instead of fading out. Only Show Next Node hides every other herb, ore and chest icon and is on by default; the setup tour has the checkbox and its demo markers show the difference. Delete Imported Data in the marker menu erases CHUD's own copy of the gathering data.
+Off-bar pointer. When the Next Node is outside the bar it stays pinned to the edge at no less than 65% opacity instead of fading out. Only Show Next Node hides every other herb, ore and chest icon and is on by default; the setup tour has the checkbox and its demo markers show the difference. Delete Imported Data in the marker menu erases Grand Compass HUD's own copy of the gathering data.
 
-Highlight Node. Close to the pointer, CHUD draws brackets and a ring on the real herb, vein or chest using the game's own interact targeting. If you are facing the spot and nothing is there, a short "Node Not Here" effect plays and the pointer moves on. It changes a few game targeting settings, only the ones that differ, and gives them back when you turn it off or log out.
+Highlight Node. Close to the pointer, Grand Compass HUD draws brackets and a ring on the real herb, vein or chest using the game's own interact targeting. If you are facing the spot and nothing is there, a short "Node Not Here" effect plays and the pointer moves on. It changes a few game targeting settings, only the ones that differ, and gives them back when you turn it off or log out.
 
-Rare NPCs. About 420 rare NPCs with spawn points and patrol paths are built into CHUD. CHUD records your rare kills and hides those rares for 30 minutes.
+Rare NPCs. About 420 rare NPCs with spawn points and patrol paths are built into Grand Compass HUD. Grand Compass HUD records your rare kills and hides those rares for 30 minutes.
 
 Party and corpse. Party members get a role or class icon on the bar, glide smoothly between the game's position updates, and are hidden while offline. Your corpse is marked while you are a ghost.
 
@@ -86,25 +100,25 @@ Screen Marker (experimental, off by default). A beam, ring and pin where the gam
 
 Fresh start. Everyone, including anyone upgrading, gets a fresh install the first time 1.0 loads: settings and imported data from earlier versions are cleared once and the setup tour opens. Saved themes and recorded gathering spots are kept.
 
-Setup tour. The first time CHUD loads it opens a short tour (with twelve demo markers placed all the way around the bar while it is open, so there is always something to see; they never appear otherwise): pick a look from a row of theme swatches, choose what the bar points to, see which gathering and rare data addons were found and how the import works (with an Import button), and decide on fading. The bar behind the window updates live. /chud install runs it again.
+Setup tour. The first time Grand Compass HUD loads it opens a short tour (with twelve demo markers placed all the way around the bar while it is open, so there is always something to see; they never appear otherwise): pick a look from a row of theme swatches, choose what the bar points to, see which gathering and rare data addons were found and how the import works (with an Import button), and decide on fading. The bar behind the window updates live. /gcompass install runs it again.
 
 New themes. Rose Pine, Gruvbox, Dracula, Kanagawa and Everforest, plus an original retro neon one called Synthwave. Horde's XP fill is brighter so it can be seen against its plate.
 
 XP per hour. When you have no rested XP, the XP tooltip's Rested line becomes XP/h, your monster-kill experience rate over the last 10 minutes (quests and exploration are not counted; shown as -- until you have a kill and have played a minute).
 
-Default XP bar. The game's own experience bar is now hidden by default since CHUD has its own XP fill. The last page of the setup tour says so and has a checkbox to bring it back (also the Default XP Bar button in /chud).
+Default XP bar. The game's own experience bar is now hidden by default since Grand Compass HUD has its own XP fill. The last page of the setup tour says so and has a checkbox to bring it back (also the Default XP Bar button in /gcompass).
 
 Fading. Optional, off by default. Fade Out When Idle makes the bar fade away unless something you tick in Show When is happening: combat, the map or quest log open, the mouse over the bar or minimap, running, autorun (also follow and flight paths), or being dead. Faded Opacity and Master Opacity sliders are in More Options.
 
 Menu. The marker menu has a Quick Toggles grid, a Data Sources section that shows which addons were found, and the remaining options in a panel beside it. Every control now has a tooltip that describes what it really does.
 
-Commands. /chud, /chud unlock, /chud lock, /chud center, /chud reset and /chud install (after a confirmation it resets every setting and the imported data, then runs the tour as on a first install). /chud debug gathers the diagnostic reports into one copyable window.
+Commands. /gcompass, /gcompass unlock, /gcompass lock, /gcompass center, /gcompass reset and /gcompass install (after a confirmation it resets every setting and the imported data, then runs the tour as on a first install). /gcompass debug gathers the diagnostic reports into one copyable window.
 
 Fixes and cleanup. A full reset now keeps your imported gathering data and the saved game settings Highlight Node has to give back. Unused code, settings and old comments were removed.
 
-CHUD 0.5.0
+Grand Compass HUD 0.5.0
 
-Questie support. If Questie is installed, CHUD picks up its quest objectives, turn-ins and quest givers and shows them on the bar with Questie's own icons. It switches on by itself and only reads from Questie, it never changes anything there. If one of Questie's own settings is hiding something, the matching CHUD option greys out and its tooltip tells you what to turn on.
+Questie support. If Questie is installed, Grand Compass HUD picks up its quest objectives, turn-ins and quest givers and shows them on the bar with Questie's own icons. It switches on by itself and only reads from Questie, it never changes anything there. If one of Questie's own settings is hiding something, the matching Grand Compass HUD option greys out and its tooltip tells you what to turn on.
 
 Focused quest. Your focused quest gets a bigger icon (it never makes the bar taller) and its other objectives still show as normal icons. Click any smaller objective on the bar to focus that quest. There's a Focused Quest Only option, and the focused icon can glow while you're standing in the quest area.
 

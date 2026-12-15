@@ -1,4 +1,4 @@
--- CHUD rare NPC data. Generated file; do not edit by hand.
+-- Grand Compass HUD rare NPC data. Generated file; do not edit by hand.
 -- Sources: spawn points and patrol paths from RareScanner (by Zarkhan / RareScanner team) and spawn data from
 -- the Questie database (Questie team). Both used with permission. Coordinates are map percent x 100.
 local _, ns = ...

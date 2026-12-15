@@ -29,7 +29,7 @@ end
 -- True while the settings or marker menu is open or the bar is unlocked, so it can be set up without fading away.
 local function Editing()
   local db = ns.db
-  return not db.locked or Shown("CHUDMarkerMenu") or (Shown("CHUDInstall") and not (ns.TourOnFadePage and ns.TourOnFadePage())) or Shown("SettingsPanel") or Shown("InterfaceOptionsFrame")
+  return not db.locked or Shown("GCHMarkerMenu") or (Shown("GCHInstall") and not (ns.TourOnFadePage and ns.TourOnFadePage())) or Shown("SettingsPanel") or Shown("InterfaceOptionsFrame")
 end
 
 -- True while a movement key is held or both mouse buttons are down (steering by hand).

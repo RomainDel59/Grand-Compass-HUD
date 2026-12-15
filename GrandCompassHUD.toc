@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: Grand Compass HUD
+## Notes: Rotating compass bar with themes, an XP fill, and quest, rare, party and gathering markers. /gcompass opens settings.
+## Author: skullfurious
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\AddOns\GrandCompassHUD\icon.tga
+## Version: 1.0.4
+## SavedVariables: GrandCompassHUDDB, GrandCompassHUDLog, CHUDDB
+## OptionalDeps: GrandNavigator, ShortestPathForever, Pathlab, GatherLite, GatherMate2, GatherMate2_Data, RareScanner, Questie
+
+GrandCompassHUD.lua
+Themes.lua
+RareData.lua
+Path.lua
+Markers.lua
+Highlight.lua
+Fade.lua
+EditMode.lua
+Tooltip.lua
+Settings.lua
+Install.lua

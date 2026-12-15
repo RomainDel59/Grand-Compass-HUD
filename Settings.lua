@@ -268,13 +268,13 @@ local function FontDropdown(parent, x, y, width)
 
   -- Popup list: scrollable, lives above the settings window, closes on outside click / Esc.
   local ROW = 22
-  local popup = CreateFrame("Frame", "CHUDFontPopup", UIParent)
+  local popup = CreateFrame("Frame", "GCHFontPopup", UIParent)
   popup:SetSize(width, 300); popup:SetFrameStrata("FULLSCREEN_DIALOG"); popup:SetClampedToScreen(true)
   popup:Hide()
   local pb = popup:CreateTexture(nil, "BACKGROUND", nil, -1)
   pb:SetPoint("TOPLEFT", -1, 1); pb:SetPoint("BOTTOMRIGHT", 1, -1); pb:SetColorTexture(unpack(BORDER))
   local pg = popup:CreateTexture(nil, "BACKGROUND"); pg:SetAllPoints(); pg:SetColorTexture(0.06, 0.06, 0.07, 0.98)
-  tinsert(UISpecialFrames, "CHUDFontPopup")
+  tinsert(UISpecialFrames, "GCHFontPopup")
   local scroll = CreateFrame("ScrollFrame", nil, popup, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 4, -4); scroll:SetPoint("BOTTOMRIGHT", -26, 4)
   local child = CreateFrame("Frame", nil, scroll)
@@ -341,13 +341,13 @@ local dialog
 -- The shared popup used for naming and confirming (created on first use).
 local function GetDialog()
   if dialog then return dialog end
-  local f = CreateFrame("Frame", "CHUDDialog", UIParent)
+  local f = CreateFrame("Frame", "GCHDialog", UIParent)
   f:SetSize(320, 140); f:SetPoint("CENTER", 0, 80)
   f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true); f:EnableMouse(true); f:Hide()
   local b = f:CreateTexture(nil, "BACKGROUND", nil, -1)
   b:SetPoint("TOPLEFT", -1, 1); b:SetPoint("BOTTOMRIGHT", 1, -1); b:SetColorTexture(unpack(BORDER))
   local g = f:CreateTexture(nil, "BACKGROUND"); g:SetAllPoints(); g:SetColorTexture(0.06, 0.06, 0.07, 0.98)
-  tinsert(UISpecialFrames, "CHUDDialog")
+  tinsert(UISpecialFrames, "GCHDialog")
 
   f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   f.text:SetPoint("TOP", 0, -14); f.text:SetWidth(290)
@@ -486,8 +486,8 @@ end
 local markerMenu
 -- Builds the right-click marker menu (quick toggles, data sources) and the options panel beside it.
 local function BuildMarkerMenu()
-  local f = CreateFrame("Frame", "CHUDMarkerMenu", UIParent)
-  f:SetSize(500, 670); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true)
+  local f = CreateFrame("Frame", "GCHMarkerMenu", UIParent)
+  f:SetSize(500, 806); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true)
   f:EnableMouse(true); f:SetClampedToScreen(true); f:Hide()
   -- Drag the menu by any empty part of it. Once moved it stays where you put it until you reload.
   f:SetMovable(true); f:RegisterForDrag("LeftButton")
@@ -496,7 +496,7 @@ local function BuildMarkerMenu()
   local b = f:CreateTexture(nil, "BACKGROUND", nil, -1)
   b:SetPoint("TOPLEFT", -1, 1); b:SetPoint("BOTTOMRIGHT", 1, -1); b:SetColorTexture(unpack(BORDER))
   local g = f:CreateTexture(nil, "BACKGROUND"); g:SetAllPoints(); g:SetColorTexture(0.06, 0.06, 0.07, 0.97)
-  tinsert(UISpecialFrames, "CHUDMarkerMenu")   -- Esc closes it
+  tinsert(UISpecialFrames, "GCHMarkerMenu")   -- Esc closes it
 
   -- Full-screen catcher behind the menu: a click anywhere else closes it.
   local c = CreateFrame("Button", nil, UIParent)
@@ -538,7 +538,6 @@ local function BuildMarkerMenu()
     return function() return ns.db[key] end,
       function(v)
         ns.db[key] = v; ns.MarkersChanged()
-        if key == "mk_navMap" and ns.NavMinimapChanged then ns.NavMinimapChanged() end   -- show or hide the minimap path overlay
       end
   end
   -- The everyday switches sit in a grid at the top: key -> { column, row, short label }.
@@ -554,7 +553,7 @@ local function BuildMarkerMenu()
   local function DataWarn(kind)
     if kind == "rare" then
       local _, readable = ns.RareStatus()
-      if not readable then return "CHUD's rare NPC data did not load. Reinstall CHUD." end
+      if not readable then return "Grand Compass HUD's rare NPC data did not load. Reinstall Grand Compass HUD." end
       return nil
     end
     local s = ns.GatherSources()
@@ -566,7 +565,7 @@ local function BuildMarkerMenu()
     if kind == "box" and not s.gl then
       return "GatherMate2 has no chest data, so nothing will show here except chests you open yourself. Install GatherLite to get chests."
     end
-    return "CHUD's imported copy has no entries for this yet, so nothing will show except spots you gather yourself. Press Refresh Gathering Data in this menu. GatherLite only supplies the kinds whose tracking is switched on in GatherLite."
+    return "Grand Compass HUD's imported copy has no entries for this yet, so nothing will show except spots you gather yourself. Press Refresh Gathering Data in this menu. GatherLite only supplies the kinds whose tracking is switched on in GatherLite."
   end
   local function C(text, key, y, tip, extra)
     local g2, s2 = opt(key)
@@ -593,7 +592,7 @@ local function BuildMarkerMenu()
     return b
   end
 
-  -- Questie's own settings can hide a kind of icon before CHUD ever sees it. CHUD only reads Questie and never
+  -- Questie's own settings can hide a kind of icon before Grand Compass HUD ever sees it. Grand Compass HUD only reads Questie and never
   -- changes its settings, so the matching option greys out and its tooltip says which Questie option to turn on.
   local function QuestieHides(kind)
     local Qe = _G.Questie
@@ -605,14 +604,14 @@ local function BuildMarkerMenu()
       return "Questie's map and minimap icons are both turned off. " .. where .. "Enable Map Icons or Enable Minimap Icons."
     end
     if kind == "giver" and (p.enableAvailable == false or p.showAvailableQuests == false) then
-      return "Questie is hiding available quests, so CHUD never receives them. " .. where .. "Available Normal Quests."
+      return "Questie is hiding available quests, so Grand Compass HUD never receives them. " .. where .. "Available Normal Quests."
     end
     if kind == "objective" and p.enableObjectives == false then return "Questie is hiding quest objectives. " .. where .. "Objectives." end
     if kind == "turnin" and p.enableTurnins == false then return "Questie is hiding turn-ins. " .. where .. "Completed Quests." end
   end
   local function Section(text, y) Header(adv, text, 14, y, 224) end
 
-  Label(f, "C.H.U.D. MARKERS", 14, -12, "GameFontNormalLarge")
+  Label(f, "GRAND COMPASS HUD", 14, -12, "GameFontNormalLarge")
   local rule = f:CreateTexture(nil, "ARTWORK")
   rule:SetPoint("TOPLEFT", 14, -36); rule:SetSize(472, 1); rule:SetColorTexture(unpack(RULE))
 
@@ -627,7 +626,7 @@ local function BuildMarkerMenu()
   local giverB = C("Quest Givers", "mk_givers", -132,
     "Quests you could pick up in this zone (the same ones the world map marks). Only quest givers the map shows will appear. Limited by Max Distance.", function() return QuestieHides("giver") end)
   C("Rare NPCs", "mk_rares", -200,
-    "Rare elites on the bar. Two sources: the game's own live markers (the same ones as the minimap, shown while the game reports them), and the rare spawn points and patrol paths built into CHUD. CHUD hides rares you kill for 30 minutes (a guess; there is no published respawn figure), and honors RareScanner's kill records too when it is installed. Limited by Max Distance.")
+    "Rare elites on the bar. Two sources: the game's own live markers (the same ones as the minimap, shown while the game reports them), and the rare spawn points and patrol paths built into Grand Compass HUD. Grand Compass HUD hides rares you kill for 30 minutes (a guess; there is no published respawn figure), and honors RareScanner's kill records too when it is installed. Limited by Max Distance.")
   C("Map Treasures (game-reported)", "mk_treasures", -223,
     "Treasure markers the game itself is reporting nearby right now, the same kind of live marker as rare elites. They are not saved or imported. Chests from your gathering data are the separate Chests toggle. Limited by Max Distance.")
   C("Corpse", "mk_corpse", -246,
@@ -645,9 +644,9 @@ local function BuildMarkerMenu()
     w:ClearAllPoints(); w:SetPoint("TOPLEFT", adv, "TOPLEFT", 264, -468 - (i - 1) * 23)
   end
   C("Herbs", "mk_herbs", -360,
-    "Herb node positions from GatherLite or GatherMate2 (kept in CHUD's own copy, see Data Sources) plus spots where you gathered herbs yourself. The nearest 8 show on the bar and grow as you get closer. The game gives addons no way to see live nodes, so a spot can be empty until the node respawns. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
+    "Herb node positions from GatherLite or GatherMate2 (kept in Grand Compass HUD's own copy, see Data Sources) plus spots where you gathered herbs yourself. The nearest 8 show on the bar and grow as you get closer. The game gives addons no way to see live nodes, so a spot can be empty until the node respawns. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
   C("Ore", "mk_ore", -383,
-    "Ore vein positions from GatherLite or GatherMate2 (kept in CHUD's own copy, see Data Sources) plus spots where you mined yourself. The nearest 8 show on the bar and grow as you get closer. The game gives addons no way to see live veins, so a spot can be empty until the vein respawns. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
+    "Ore vein positions from GatherLite or GatherMate2 (kept in Grand Compass HUD's own copy, see Data Sources) plus spots where you mined yourself. The nearest 8 show on the bar and grow as you get closer. The game gives addons no way to see live veins, so a spot can be empty until the vein respawns. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
   C("Chests / Containers", "mk_containers", -406,
     "Chest and container positions from GatherLite (GatherMate2 has none) plus spots where you opened something with the Opening cast. The nearest 8 show on the bar and grow as you get closer. A chest you have opened comes back after 20 minutes. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
   C("Only Show Next Node", "mk_gnextOnly", -429,
@@ -697,11 +696,11 @@ local function BuildMarkerMenu()
     if advBtn then advBtn:SetText(on and "Advanced <" or "Advanced") end
   end
   advBtn = Button(f, "Advanced", 232, -8, 92, function() SetAdvanced(not (ns.db.mk_advanced == true)) end)
-  Tip(advBtn, "Advanced", "Shows or hides the second panel beside this menu: Questie, display, icon style, party, fading and the option to delete CHUD's imported gathering data. Most players only need this menu.")
+  Tip(advBtn, "Advanced", "Shows or hides the second panel beside this menu: Questie, display, icon style, party, fading and the option to delete Grand Compass HUD's imported gathering data. Most players only need this menu.")
   Tip(Button(f, "Theme Settings", 330, -8, 100, function()
     f:Hide()
     if ns.categoryID then Settings.OpenToCategory(ns.categoryID) end
-  end), "Theme Settings", "Closes this menu and opens CHUD's main settings page: size, fonts, colors, themes and the experience bar.")
+  end), "Theme Settings", "Closes this menu and opens Grand Compass HUD's main settings page: size, fonts, colors, themes and the experience bar.")
   Tip(Button(f, "Close", 434, -8, 52, function() f:Hide() end), "Close", "Closes this menu. Esc or a click outside it works too.")
 
   -- Right column: display options and icon style. Style settings are saved with themes.
@@ -724,7 +723,7 @@ local function BuildMarkerMenu()
   local unlock = Check(adv, "Unlock (Drag To Move)", DX, -359, function() return not ns.db.locked end,
     function(v) ns.db.locked = not v; ns.Apply() end)
   unlock:SetHitRectInsets(0, -190, 0, 0)
-  Tip(unlock, "Unlock (Drag To Move)", "Lets you drag CHUD to a new position with the left mouse button. The same as /chud unlock and /chud lock. Untick it to lock the position again.")
+  Tip(unlock, "Unlock (Drag To Move)", "Lets you drag Grand Compass HUD to a new position with the left mouse button. The same as /gcompass unlock and /gcompass lock. Untick it to lock the position again.")
   Tip(Button(adv, "Center", DX, -388, 108, function() ns.CenterHorizontal() end),
     "Center", "Moves the bar to the horizontal middle of the screen and keeps its height.")
   Tip(Button(adv, "Reset Position", DX + 116, -388, 108, function() ns.ResetPosition() end),
@@ -805,33 +804,33 @@ local function BuildMarkerMenu()
   Tip(fadedS, "Faded Opacity", "How solid the bar is while it is faded out. 0% hides it completely until something in Show When happens, or until you move the mouse over where it sits. It never goes above Master Opacity.")
   refreshers[#refreshers + 1] = function() fadedS.Dim(not ns.db.fadeOn) end
 
-  -- Data sources: what is installed, in the order CHUD prefers it. CHUD keeps its own copy of the gathering data.
+  -- Data sources: what is installed, in the order Grand Compass HUD prefers it. Grand Compass HUD keeps its own copy of the gathering data.
   Header(f, "Data Sources", 14, -500, 472)
   local srcRows = {}
   for i = 1, 3 do srcRows[i] = Label(f, "", 14, -526 - (i - 1) * 16, "GameFontHighlightSmall") end
   local rsChk = Check(f, "Known Spawns", 330, -555, function() return ns.db.mk_rsData ~= false end,
     function(v) ns.db.mk_rsData = v; ns.MarkersChanged() end)
   rsChk:SetHitRectInsets(0, -100, 0, 0)
-  Tip(rsChk, "Known Rare Spawns", "Rare NPCs on the bar come from two places. The game's own live markers appear only while the game reports a rare nearby. This option adds the spawn points and patrol paths built into CHUD, so you can see where rares can be before the game shows them. Turn it off if you only want the live markers, or if the list feels cluttered. Rares you kill are hidden for 30 minutes (a guess, there is no published respawn time), and RareScanner's kill records are honored too when it is installed. Needs Rare NPCs ticked above.")
+  Tip(rsChk, "Known Rare Spawns", "Rare NPCs on the bar come from two places. The game's own live markers appear only while the game reports a rare nearby. This option adds the spawn points and patrol paths built into Grand Compass HUD, so you can see where rares can be before the game shows them. Turn it off if you only want the live markers, or if the list feels cluttered. Rares you kill are hidden for 30 minutes (a guess, there is no published respawn time), and RareScanner's kill records are honored too when it is installed. Needs Rare NPCs ticked above.")
   local note = Label(f, "", 14, -578, "GameFontHighlightSmall")
   note:SetWidth(472); note:SetJustifyH("LEFT"); note:SetWordWrap(true)
   local own = Label(f, "", 14, -612, "GameFontHighlightSmall")
   own:SetWidth(238); own:SetJustifyH("LEFT"); own:SetWordWrap(true)
   local importBtn = Button(f, "Refresh Gathering Data", 262, -608, 224, function()
-    for _, line in ipairs(ns.ImportGatherDataSafe()) do print("|cffd9bf4dCHUD:|r " .. line) end
+    for _, line in ipairs(ns.ImportGatherDataSafe()) do print("|cffd9bf4dGrand Compass HUD:|r " .. line) end
     Refresh()
   end)
-  Tip(importBtn, "Refresh Gathering Data", "CHUD never imports by itself: the setup tour (/chud install) or this button does it. This copies every herb, ore and chest node again into CHUD's own saved data, so CHUD keeps working even if those addons are removed later. Nothing in those addons is changed. Use it after updating or switching on more of their tracking. Your own GatherMate2 nodes are included.",
+  Tip(importBtn, "Refresh Gathering Data", "Grand Compass HUD never imports by itself: the setup tour (/gcompass install) or this button does it. This copies every herb, ore and chest node again into Grand Compass HUD's own saved data, so Grand Compass HUD keeps working even if those addons are removed later. Nothing in those addons is changed. Use it after updating or switching on more of their tracking. Your own GatherMate2 nodes are included.",
     function() local s = ns.GatherSources(); if not (s.gm2 or s.gl) then return "Neither GatherLite nor GatherMate2 was detected, so there is nothing to import." end end)
-  StaticPopupDialogs["CHUD_DELETE_GATHER"] = {
-    text = "Delete CHUD's imported herb, ore and chest data? GatherLite and GatherMate2 are not touched, and Refresh Gathering Data brings it back.",
+  StaticPopupDialogs["GCH_DELETE_GATHER"] = {
+    text = "Delete Grand Compass HUD's imported herb, ore and chest data? GatherLite and GatherMate2 are not touched, and Refresh Gathering Data brings it back.",
     button1 = DELETE or "Delete", button2 = CANCEL or "Cancel",
     OnAccept = function() ns.ClearGatherData(); Refresh() end,
     OnShow = function(self) self:SetFrameStrata("TOOLTIP"); self:Raise() end,   -- the settings menus sit in FULLSCREEN_DIALOG, above the popup's own strata
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
   }
-  local deleteBtn = Button(adv, "Delete Imported Gathering Data", 14, -636, 224, function() StaticPopup_Show("CHUD_DELETE_GATHER") end)
-  Tip(deleteBtn, "Delete Imported Data", "Erases CHUD's own saved copy of the herb, ore and chest nodes, so none of them show on the bar until you import again. Nodes inside GatherLite and GatherMate2 are never touched. Press Refresh Gathering Data to import again.")
+  local deleteBtn = Button(adv, "Delete Imported Gathering Data", 14, -636, 224, function() StaticPopup_Show("GCH_DELETE_GATHER") end)
+  Tip(deleteBtn, "Delete Imported Data", "Erases Grand Compass HUD's own saved copy of the herb, ore and chest nodes, so none of them show on the bar until you import again. Nodes inside GatherLite and GatherMate2 are never touched. Press Refresh Gathering Data to import again.")
   refreshers[#refreshers + 1] = function() deleteBtn:SetEnabled(ns.db.gdata ~= nil) end
   local nextChk = Check(f, "Next Node", 14, -255, function() return ns.db.mk_gnext ~= false end,
     function(v) ns.db.mk_gnext = v; ns.MarkersChanged() end)
@@ -843,7 +842,7 @@ local function BuildMarkerMenu()
       if v then ns.HighlightWarn() end
     end)
   hlChk:SetHitRectInsets(0, -110, 0, 0)
-  Tip(hlChk, "Highlight Node", "When you get within about 15 yards, lights up the real herb, ore vein or chest with brackets and a ring, using the game's own interact targeting. Once the game confirms the object in front of you, the Next Node counts as visited and the pointer moves on. If you stay within 9 yards for half a second without it and you are facing the spot, a Node Not Here effect plays. It needs a few of the game's targeting settings (the same ones Lueur uses): CHUD changes only the ones that differ, and gives them back when you turn this off or log out. If Lueur is also drawing a highlight you will see both; turn one off. |cffffb347Side effect: the game's soft interact targeting also puts a nameplate on nearby NPCs you can interact with while this is on. Turn this off to stop that; your own settings are put back.|r")
+  Tip(hlChk, "Highlight Node", "When you get within about 15 yards, lights up the real herb, ore vein or chest with brackets and a ring, using the game's own interact targeting. Once the game confirms the object in front of you, the Next Node counts as visited and the pointer moves on. If you stay within 9 yards for half a second without it and you are facing the spot, a Node Not Here effect plays. It needs a few of the game's targeting settings (the same ones Lueur uses): Grand Compass HUD changes only the ones that differ, and gives them back when you turn this off or log out. If Lueur is also drawing a highlight you will see both; turn one off. |cffffb347Side effect: the game's soft interact targeting also puts a nameplate on nearby NPCs you can interact with while this is on. Turn this off to stop that; your own settings are put back.|r")
   local KIND_CYCLE = { { nil, "Pointer: Any Node" }, { "herb", "Pointer: Herbs Only" }, { "ore", "Pointer: Ore Only" }, { "box", "Pointer: Chests Only" } }
   local kindBtn = Button(f, "", 14, -283, 238, function()
     local cur = 1
@@ -866,20 +865,20 @@ local function BuildMarkerMenu()
     local gmState = (s.gm2 and s.data) and "found" or s.gm2 and "found, no GatherMate2_Data" or s.data and "data found, GatherMate2 missing" or "not found"
     Row(2, "GatherMate2 + GatherMate2_Data (supported: herbs, ore)", gmState, s.gm2 and s.data)
     local _, readable, count = ns.RareStatus()
-    Row(3, "Rare NPC data (built into CHUD)", readable and format("%d rares", count) or "missing", readable)
+    Row(3, "Rare NPC data (built in)", readable and format("%d rares", count) or "missing", readable)
     rsChk:SetShown(readable)
     local lines = {}
     if s.gl and (s.gm2 or s.data) then
-      lines[#lines + 1] = "|cffffb347GatherLite and GatherMate2 overlap and can interfere with each other. Consider disabling GatherMate2 in the AddOns list. CHUD keeps its own merged copy, so nothing is lost.|r"
+      lines[#lines + 1] = "|cffffb347GatherLite and GatherMate2 overlap and can interfere with each other. Consider disabling GatherMate2 in the AddOns list. Grand Compass HUD keeps its own merged copy, so nothing is lost.|r"
     elseif not s.gl then
       lines[#lines + 1] = "|cffffb347GatherLite is the recommended source for herbs, ore and chests. GatherMate2 with GatherMate2_Data also works, but has no chests.|r"
     else
-      lines[#lines + 1] = "|cff66e666GatherLite covers everything CHUD needs for gathering.|r"
+      lines[#lines + 1] = "|cff66e666GatherLite covers everything Grand Compass HUD needs for gathering.|r"
     end
     note:SetText(table.concat(lines, "\n"))
     local g = s.own
     if g then
-      own:SetText(format("CHUD copy: %d herbs, %d ore, %d chests (%s)", g.counts.herb, g.counts.ore, g.counts.box, g.at)); own:SetTextColor(0.4, 0.9, 0.4)
+      own:SetText(format("Own copy: %d herbs, %d ore, %d chests (%s)", g.counts.herb, g.counts.ore, g.counts.box, g.at)); own:SetTextColor(0.4, 0.9, 0.4)
     else
       own:SetText("No copy yet. Press Refresh Gathering Data once GatherLite or GatherMate2 is found."); own:SetTextColor(1, 0.7, 0.3)
     end
@@ -889,67 +888,43 @@ local function BuildMarkerMenu()
     kindBtn:SetText(label)
   end
 
-  -- Experiments panel: features that are new or still being tuned, off by default or easy to turn off. A panel of its own to the
-  -- right of the menu, opened by the Experiments button at the bottom left. Everything on it is saved like any other setting.
-  do
-    local tp = CreateFrame("Frame", nil, f)
-    tp:SetPoint("TOPLEFT", f, "TOPRIGHT", 6, 0); tp:SetSize(330, 500); tp:Hide()
-    tp:EnableMouse(true)
-    local tb = tp:CreateTexture(nil, "BACKGROUND", nil, -1)
-    tb:SetPoint("TOPLEFT", -1, 1); tb:SetPoint("BOTTOMRIGHT", 1, -1); tb:SetColorTexture(unpack(BORDER))
-    local tg = tp:CreateTexture(nil, "BACKGROUND"); tg:SetAllPoints(); tg:SetColorTexture(0.06, 0.06, 0.07, 0.97)
-    local tt = tp:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); tt:SetPoint("TOPLEFT", 14, -12); tt:SetText("EXPERIMENTS")
-    local tr = tp:CreateTexture(nil, "ARTWORK"); tr:SetPoint("TOPLEFT", 14, -36); tr:SetSize(302, 1); tr:SetColorTexture(unpack(RULE))
-    local note = tp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    note:SetPoint("TOPLEFT", 14, -44); note:SetWidth(302); note:SetJustifyH("LEFT"); note:SetWordWrap(true)
-    note:SetText("Work in progress. These can misbehave; turn any of them off and your choice is saved.")
-    local function T(text, key, y, tip, redraw)
-      local b = Check(tp, text, 14, y, function() return ns.db[key] == true or (ns.db[key] ~= false and ns.defaults[key] == true) end,
-        function(v) ns.db[key] = v; if redraw then ns.MarkersStyle() end end)
-      b:SetHitRectInsets(0, -270, 0, 0)
-      HoverTip(b, text, tip, "ANCHOR_RIGHT")
-      return b
-    end
-    T("Layer icons by importance", "t_layer", -76, "Quest icons (objectives, turn-ins and givers) are drawn on top, then the Next Node, the corpse and tracked quest, party members, rares and treasures, and gathering nodes at the bottom. Within a group the nearer icon is above the farther one.", true)
-    T("Party icons shrink with distance", "t_partyScale", -102, "Party members are shown at any distance, and get smaller the farther away they are: full size up close, 55% at 300 yards and beyond.", true)
-    T("CHUD icon set", "t_icons", -128, "Uses CHUD's own high-resolution icons for quest givers, turn-ins, objectives, party members, herbs, ore, chests, the tracked quest and your corpse, instead of the game's mixed icons. They take their color from the icon color setting, or from fixed colors when Original Icon Colors is on.", true)
-    T("Bold icon style (with CHUD icon set)", "t_iconsB", -154, "A second look for the CHUD icon set: plain bold silhouettes with a dark outline and no ring, filling the whole icon, so each shape stays readable when the icon is small. Needs the CHUD icon set on.", true)
-    T("New node effect", "t_nodeFx", -180, "A short effect and a sound when you gather a herb, vein or chest that CHUD had no record of nearby, and the node is saved.")
-    T("Print node match distance", "t_nodeStats", -206, "Each time you gather, prints in chat how far the nearest node CHUD already knew was, and whether it counted as known or new. Used to tune the match distance; turn it off afterwards.")
-    -- Path guidance: the walking-route system. Experimental and off by default: routes can still point the wrong way in places.
-    local ph = tp:CreateFontString(nil, "OVERLAY", "GameFontNormal"); ph:SetPoint("TOPLEFT", 14, -244); ph:SetText("Path guidance (experimental)")
-    local pr = tp:CreateTexture(nil, "ARTWORK"); pr:SetPoint("TOPLEFT", 14, -262); pr:SetSize(302, 1); pr:SetColorTexture(unpack(RULE))
-    local pg = Check(tp, "Path Guidance", 14, -274, function() return ns.db.mk_nav == true end,
-      function(v) ns.db.mk_nav = v; ns.MarkersChanged(); if ns.NavMinimapChanged then ns.NavMinimapChanged() end end)
-    pg:SetHitRectInsets(0, -270, 0, 0)
-    HoverTip(pg, "Path Guidance (experimental)", "Uses CHUD's built-in walking map to find the way on foot. The Next Node pointer becomes the node with the shortest walk (not the closest in a straight line), and the Next Node, the tracked quest and your map waypoint aim the compass at the next stretch of the walking route. Their distance shows the walking yards left. Routes are worked out in the background and only on the continent you are standing on; until one is ready, markers point straight at the goal. It is still being tuned: on steep ground or around buildings a route can point the wrong way. Untick it for straight-line pointing.", "ANCHOR_RIGHT")
-    local pm = Check(tp, "Path on minimap and world map", 14, -300, function() return ns.db.mk_navMap == true end,
-      function(v) ns.db.mk_navMap = v; ns.MarkersChanged(); if ns.NavMinimapChanged then ns.NavMinimapChanged() end end)
-    pm:SetHitRectInsets(0, -270, 0, 0)
-    HoverTip(pm, "Path on minimap and world map (experimental)", "Draws the walking route on your minimap and the world map: the focused quest's route, or the Next Node's while no quest is focused, as gold dashes with a gold dot at the end. After you die, only the line to your corpse is drawn, in red. It does nothing while Path Guidance is off.", "ANCHOR_RIGHT")
-    local tuneBtn = Button(tp, "Path tuning...", 14, -332, 150, function() if ns.NavTune then ns.NavTune() end end)
-    HoverTip(tuneBtn, "Path tuning", "Opens the window with every number that shapes how the compass follows a walking route (aim ahead, smoothing, route shape, replanning), plus Replan now and Reset all.", "ANCHOR_RIGHT")
-    local worldChk = Check(tp, "Screen Marker (beta)", 14, -366, function() return ns.db.mk_world == true end,
-      function(v) ns.db.mk_world = v; ns.MarkersChanged(); if ns.Redraw then ns.Redraw() end end)
-    worldChk:SetHitRectInsets(0, -270, 0, 0)
-    HoverTip(worldChk, "Screen Marker (beta)", "Experimental, off by default. Draws a beam, a ground ring and a pin on your screen where the game puts its waypoint pin for the Next Node. That position comes from the game and can sit off on slopes, so treat it as approximate. It sets the game's map waypoint to the Next Node, which replaces any waypoint you set yourself while this is on, and the game's own pin shows too. It sits behind all other UI. It does nothing while Next Node is off.", "ANCHOR_RIGHT")
-    local demoBtn
-    local demoOn = false
-    demoBtn = Button(tp, "Show crowded demo bar", 14, -404, 200, function()
-      demoOn = not demoOn
-      if ns.SetDemoMarkers then ns.SetDemoMarkers(demoOn, true) end
-      demoBtn:SetText(demoOn and "Hide crowded demo bar" or "Show crowded demo bar")
-    end)
-    HoverTip(demoBtn, "Crowded demo bar", "Fills the bar with fifteen fake icons clustered in front of you (Next Node, four party members, quests, nodes, rare, corpse) so you can judge overlap and the icon set while toggling the options above. Nothing real is changed.", "ANCHOR_RIGHT")
-    local wide = tp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    wide:SetPoint("TOPLEFT", 14, -442); wide:SetWidth(302); wide:SetJustifyH("LEFT"); wide:SetWordWrap(true)
-    wide:SetText("The bar is 30 px wider than before, for finer icon placement. Bar Width in the CHUD settings changes it.")
-    tp:SetScript("OnHide", function() if demoOn then demoOn = false; if ns.SetDemoMarkers then ns.SetDemoMarkers(false, true) end; demoBtn:SetText("Show crowded demo bar") end end)
-    local tbtn
-    tbtn = Button(f, "Experiments", 14, -636, 110, function() tp:SetShown(not tp:IsShown()); tbtn:SetText(tp:IsShown() and "Experiments <" or "Experiments") end)
-    HoverTip(tbtn, "Experiments", "Opens a panel of features that are still being worked on: Path Guidance (walking routes) with its minimap path and tuning window, the Screen Marker, icon layering, party scaling, CHUD's icon set, the new node effect, and a crowded demo bar for judging overlap. Path Guidance is off by default.", "ANCHOR_RIGHT")
-    f:HookScript("OnHide", function() tp:Hide(); tbtn:SetText("Experiments") end)
+  -- Walking routes: the Next Node and the tracked quest can follow a walking route from another addon. Part of Data Sources.
+  local PROV = { { "auto", "Route addon: Auto" }, { "gn", "Route addon: Grand Navigator" }, { "spf", "Route addon: Shortest Path Forever" },
+    { "pathlab", "Route addon: PathLab" }, { "off", "Route addon: Off (straight lines)" } }
+  local provStatus = Label(f, "", 14, -678, "GameFontHighlightSmall")
+  provStatus:SetWidth(472); provStatus:SetJustifyH("LEFT"); provStatus:SetTextColor(0.65, 0.65, 0.65)
+  local provBtn
+  provBtn = Button(f, "", 14, -648, 238, function()
+    local cur = 1
+    for i, p in ipairs(PROV) do if p[1] == (ns.db.pathProvider or "auto") then cur = i end end
+    ns.db.pathProvider = PROV[cur % #PROV + 1][1]
+    ns.MarkersChanged(); Refresh()
+  end)
+  HoverTip(provBtn, "Walking route addon", "Where walking routes come from. Auto uses Grand Navigator when it is on, then Shortest Path Forever, then PathLab. With one in use, the Next Node is the node with the shortest walk instead of the nearest in a straight line, and the Next Node and the tracked quest aim the compass along the route. Grand Navigator and PathLab also show the walking yards left. With none, or Off, everything points in a straight line. Grand Compass HUD plans no routes itself and does not draw them. Click to switch to the next option.", "ANCHOR_RIGHT")
+  local warnChk = Check(f, "Warn when several are on", 262, -650, function() return ns.db.pathWarn ~= false end,
+    function(v) ns.db.pathWarn = v end)
+  warnChk:SetHitRectInsets(0, -200, 0, 0)
+  HoverTip(warnChk, "Warn when several are on", "Prints one line in chat at login when more than one of Grand Navigator, Shortest Path Forever and PathLab is switched on. Each of them draws its own line and waypoint, so running two at once is rarely what you want.", "ANCHOR_RIGHT")
+  refreshers[#refreshers + 1] = function()
+    local choice = ns.db.pathProvider or "auto"
+    for _, p in ipairs(PROV) do if p[1] == choice then provBtn:SetText(p[2]) end end
+    provStatus:SetText(table.concat(ns.Path.Status(), "\n"))
   end
+
+  -- Copy URL: the game cannot open a browser or write to the clipboard, so each button shows the CurseForge address in a box that
+  -- is already selected; Ctrl+C copies it.
+  Label(f, "Copy URL:", 14, -724, "GameFontHighlightSmall"):SetTextColor(0.65, 0.65, 0.65)
+  local function UrlButton(label, url, x, y)
+    local b = Button(f, label, x, y, 154, function()
+      ShowDialog({ text = label .. ": press Ctrl+C to copy the CurseForge address, then paste it into a browser.", edit = true, default = url,
+        maxLetters = 200, yes = "Close", onYes = function() return nil end })
+    end)
+    HoverTip(b, "Copy URL: " .. label, "Shows the CurseForge address of " .. label .. " in a box with the text already selected. Press Ctrl+C to copy it and paste it into a browser. Nothing is downloaded or changed.", "ANCHOR_RIGHT")
+  end
+  UrlButton("GatherLite", "https://www.curseforge.com/wow/addons/gatherlite", 14, -742)
+  UrlButton("GatherMate2", "https://www.curseforge.com/wow/addons/gathermate2", 171, -742)
+  UrlButton("GatherMate2_Data", "https://www.curseforge.com/wow/addons/gathermate2_data", 328, -742)
+  for i, p in ipairs(ns.Path.providers) do UrlButton(p.label, "https://www." .. p.url, 14 + (i - 1) * 157, -770) end
 
   -- The advanced panel is hidden until the player asks for it; the choice is remembered.
   SetAdvanced(ns.db.mk_advanced == true)
@@ -974,15 +949,15 @@ function ns.ToggleMarkerMenu()
   markerMenu:Show()
 end
 
--- Builds CHUD's page in the game's settings window.
+-- Builds Grand Compass HUD's page in the game's settings window.
 function ns.BuildSettings()
   local panel = CreateFrame("Frame")
-  panel.name = "CHUD"
+  panel.name = "Grand Compass HUD"
   local db = ns.db
   local function bind(key) return function() return db[key] end, function(v) db[key] = v; ns.Apply() end end
 
   Label(panel, "Theme Settings", 16, -14, "GameFontNormalHuge")
-  local cmds = Label(panel, "/chud [unlock | lock | center | reset | install]",
+  local cmds = Label(panel, "/gcompass [unlock | lock | center | reset | install]",
     16, -44, "GameFontHighlightSmall")
   cmds:SetWidth(210); cmds:SetJustifyH("LEFT"); cmds:SetWordWrap(true)   -- two lines, so the Daylight checkbox beside it never overlaps
 
@@ -1014,7 +989,7 @@ function ns.BuildSettings()
       return items
     end,
     function(name) ns.ApplyTheme(name) end,
-    "CHUDThemePopup", 210)
+    "GCHThemePopup", 210)
   tip(themeBtn, "Theme", "A theme sets colors, layout, fonts and icon style together. The ones you saved come first, then the built-in themes. \"Custom (Unsaved)\" means your settings match no theme; Save keeps them as a new one.")
 
   saveBtn = Button(panel, "Save", 472, -12, 56, function()
@@ -1064,7 +1039,7 @@ function ns.BuildSettings()
         local name, err = ns.ImportTheme(code)
         if not name then return err end
         Refresh()
-        print("|cffd9bf4dCHUD:|r Imported theme \"" .. name .. "\". Pick it from the Theme list to use it.")
+        print("|cffd9bf4dGrand Compass HUD:|r Imported theme \"" .. name .. "\". Pick it from the Theme list to use it.")
       end,
     })
   end)
@@ -1158,12 +1133,12 @@ function ns.BuildSettings()
     function(v)
       if v then db.rightClickMenu = true; return end
       ShowDialog({
-        text = "Warning: very important functionality is locked behind the right-click menu: unlocking and moving the bar, centering it, and every quest, rare, treasure and gathering marker option.\n\nIf you turn it off, /chud unlock, /chud lock, /chud center and /chud menu still work.",
+        text = "Warning: very important functionality is locked behind the right-click menu: unlocking and moving the bar, centering it, and every quest, rare, treasure and gathering marker option.\n\nIf you turn it off, /gcompass unlock, /gcompass lock, /gcompass center and /gcompass menu still work.",
         yes = "Disable",
         onYes = function() db.rightClickMenu = false; Refresh() end,
       })
     end)   -- cancelling leaves the setting unchanged, and the Refresh after this click re-ticks the box
-  tip(rcm, "Right-Click Menu", "Right-clicking the bar opens the marker menu: unlock and center the bar and every quest, rare, treasure and gathering option. Turning it off asks for confirmation. /chud menu still opens it.", "ANCHOR_RIGHT")
+  tip(rcm, "Right-Click Menu", "Right-clicking the bar opens the marker menu: unlock and center the bar and every quest, rare, treasure and gathering option. Turning it off asks for confirmation. /gcompass menu still opens it.", "ANCHOR_RIGHT")
   y = y - ROW
 
   -- Everything about the XP fill in one place.
@@ -1176,7 +1151,7 @@ function ns.BuildSettings()
   y = y - ROW
   local wave = Check(panel, "XP Edge Wave", bx, y, function() return db.xpWave ~= false end,
     function(v) db.xpWave = v; ns.UpdateXP() end)
-  tip(wave, "XP Edge Wave", "A small liquid ripple along the leading edge of the XP fill. Applies to horizontal bars. Also toggled with /chud xpwave.", "ANCHOR_RIGHT")
+  tip(wave, "XP Edge Wave", "A small liquid ripple along the leading edge of the XP fill. Applies to horizontal bars. Also toggled with /gcompass xpwave.", "ANCHOR_RIGHT")
   y = y - ROW
   -- Style and direction have several states, so each is one button that cycles (a checkbox group
   -- would let you tick two or none).
@@ -1255,16 +1230,16 @@ function ns.BuildSettings()
   tip(Button(panel, "Reset Layout/Behavior", 142, -588, 160, function() ns.ResetBehavior() end),
     "Reset Layout/Behavior", "Puts size, fonts, toggles, XP bar options and icon style back to the defaults (this also locks the bar again). Colors and position are untouched.", "ANCHOR_TOP")
   tip(Button(panel, "Reset All Settings", 308, -588, 130, function() ns.Reset() end),
-    "Reset All Settings", "Puts every CHUD setting back to the defaults, including Daylight and marker options. Your saved themes, recorded gathering spots and CHUD's imported gathering data are kept.", "ANCHOR_TOP")
+    "Reset All Settings", "Puts every Grand Compass HUD setting back to the defaults, including Daylight and marker options. Your saved themes, recorded gathering spots and Grand Compass HUD's imported gathering data are kept.", "ANCHOR_TOP")
   local xpBtn
   xpBtn = Button(panel, "", 444, -588, 190, function()
-    if not ns.BlizzXPFound() then print("|cffd9bf4dCHUD:|r could not find the default XP bar on this client."); return end
+    if not ns.BlizzXPFound() then print("|cffd9bf4dGrand Compass HUD:|r could not find the default XP bar on this client."); return end
     ns.db.hideBlizzXP = not ns.db.hideBlizzXP
     ns.ApplyBlizzXP()
     Refresh()
   end)
   refreshers[#refreshers + 1] = function() xpBtn:SetText("Default XP Bar: " .. (ns.db.hideBlizzXP and "Hidden" or "Shown")) end
-  tip(xpBtn, "Default XP Bar", "Shows or hides the game's own experience bar at the bottom of the screen. CHUD includes its own XP tracker (the fill on the bar, with the numbers when you hover it; see XP Bar + Hover Tooltip), so hiding the default one avoids showing the same thing twice. Keep that option on if you hide this bar.", "ANCHOR_TOP")
+  tip(xpBtn, "Default XP Bar", "Shows or hides the game's own experience bar at the bottom of the screen. Grand Compass HUD includes its own XP tracker (the fill on the bar, with the numbers when you hover it; see XP Bar + Hover Tooltip), so hiding the default one avoids showing the same thing twice. Keep that option on if you hide this bar.", "ANCHOR_TOP")
 
   panel:SetScript("OnShow", Refresh)
   panel:SetScript("OnHide", function()
@@ -1284,7 +1259,7 @@ end
 local tipColors
 -- Builds the tooltip colors window.
 local function BuildTipColors()
-  local f = CreateFrame("Frame", "CHUDTipColors", UIParent)
+  local f = CreateFrame("Frame", "GCHTipColors", UIParent)
   f:SetSize(300, 360); f:SetPoint("CENTER", UIParent, "CENTER", 0, -160)
   f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true); f:EnableMouse(true); f:SetClampedToScreen(true)
   f:SetMovable(true); f:RegisterForDrag("LeftButton")
@@ -1294,11 +1269,11 @@ local function BuildTipColors()
   local b = f:CreateTexture(nil, "BACKGROUND", nil, -1)
   b:SetPoint("TOPLEFT", -1, 1); b:SetPoint("BOTTOMRIGHT", 1, -1); b:SetColorTexture(unpack(BORDER))
   local g = f:CreateTexture(nil, "BACKGROUND"); g:SetAllPoints(); g:SetColorTexture(0.06, 0.06, 0.07, 0.97)
-  tinsert(UISpecialFrames, "CHUDTipColors")
+  tinsert(UISpecialFrames, "GCHTipColors")
   f:SetScript("OnHide", function() if ns.TipHide then ns.TipHide(true) end end)
   f:SetScript("OnShow", function() Refresh(); if ns.TipPreview then ns.TipPreview(true) end end)
 
-  Label(f, "C.H.U.D. TOOLTIP COLORS", 14, -12, "GameFontNormalLarge")
+  Label(f, "TOOLTIP COLORS", 14, -12, "GameFontNormalLarge")
   local rule = f:CreateTexture(nil, "ARTWORK")
   rule:SetPoint("TOPLEFT", 14, -36); rule:SetSize(272, 1); rule:SetColorTexture(unpack(RULE))
 

@@ -2,10 +2,10 @@ local ADDON, ns = ...
 
 -- Custom XP tooltip. The settings that control it are in Settings.lua.
 --
--- This is CHUD's own frame. The game's GameTooltip is never restyled, so other addons' tooltips are untouched.
+-- This is Grand Compass HUD's own frame. The game's GameTooltip is never restyled, so other addons' tooltips are untouched.
 -- Every effect runs from one OnUpdate on the tooltip frame, which only runs while the tooltip is on screen.
 -- Images (ring, glow, shade, scanlines, brackets, shimmer) are small .tga files in the addon's media folder.
--- If building or showing the tooltip ever fails, CHUD falls back to the game's own tooltip.
+-- If building or showing the tooltip ever fails, Grand Compass HUD falls back to the game's own tooltip.
 
 local floor, max, min, sin, pi = math.floor, math.max, math.min, math.sin, math.pi
 
@@ -13,9 +13,9 @@ local W = 240            -- tooltip width in pixels
 local PAD = 14           -- left/right padding
 local BARW = W - PAD * 2 -- XP bar width
 local ROW = 15           -- row height
-local MEDIA = "Interface\\AddOns\\CHUD\\media\\"
+local MEDIA = "Interface\\AddOns\\GrandCompassHUD\\media\\"
 
--- Every adjustable number, with its default. Saved in CHUDDB.tipP; missing keys use these.
+-- Every adjustable number, with its default. Saved in GrandCompassHUDDB.tipP; missing keys use these.
 local DEFAULTS = {
   slideDur = 0.7, slideDist = 24, growDur = 0.5, linesDur = 0.5, fillDur = 1.2,
   shimmerSpeed = 1, pulseSpeed = 1, spinSpeed = 1, spinRamp = 6, spinShake = 2, ringSpeed = 1,
@@ -75,12 +75,29 @@ end
 
 local STAR_X, STAR_Y = -(PAD + 6), -19   -- the star and ring sit here (center, from the content's top right); the level and percent line up with it
 
+local TAIL = 16 -- how far the border lines run past each corner before they have faded out
+
+-- The eight ends of the border lines: {line it continues, the end's anchor, the frame corner, orientation,
+-- opacity at the start of the gradient, at its end}. Gradients run left to right and bottom to top.
+local TAILS = {
+  { "top", "TOPRIGHT", "TOPLEFT", "HORIZONTAL", 0, 1 }, { "top", "TOPLEFT", "TOPRIGHT", "HORIZONTAL", 1, 0 },
+  { "bottom", "BOTTOMRIGHT", "BOTTOMLEFT", "HORIZONTAL", 0, 1 }, { "bottom", "BOTTOMLEFT", "BOTTOMRIGHT", "HORIZONTAL", 1, 0 },
+  { "left", "BOTTOMLEFT", "TOPLEFT", "VERTICAL", 1, 0 }, { "left", "TOPLEFT", "BOTTOMLEFT", "VERTICAL", 0, 1 },
+  { "right", "BOTTOMRIGHT", "TOPRIGHT", "VERTICAL", 1, 0 }, { "right", "TOPRIGHT", "BOTTOMRIGHT", "VERTICAL", 0, 1 },
+}
+
+-- Colors the line ends to match the border lines.
+local function PaintTails(f, c)
+  for i, spec in ipairs(TAILS) do
+    f.tails[i]:SetGradient(spec[4], CreateColor(c[1], c[2], c[3], spec[5] * 0.9), CreateColor(c[1], c[2], c[3], spec[6] * 0.9))
+  end
+end
+
 -- Builds the tooltip frame and all its parts (created on first use).
 local function Build()
-  local f = CreateFrame("Frame", "CHUDTip", UIParent)
+  local f = CreateFrame("Frame", "GCHTip", UIParent)
   f:SetFrameStrata("TOOLTIP"); f:SetClampedToScreen(true); f:Hide()
   f:SetSize(W, 100)
-  if f.SetClipsChildren then f:SetClipsChildren(true) end   -- grow resizes the frame; the content is clipped, not squashed
 
   -- Backgrounds, scanlines and shade are drawn by the frame itself, below its border lines, and kept 1-2 px inside
   -- them, so nothing is ever drawn on top of the border.
@@ -96,18 +113,30 @@ local function Build()
 
   f.top = f:CreateTexture(nil, "BORDER");    f.top:SetHeight(1)
   f.bottom = f:CreateTexture(nil, "BORDER"); f.bottom:SetHeight(1)
-  f.left = f:CreateTexture(nil, "ARTWORK");  f.left:SetWidth(2)    -- the two side lines are the accent color, same thickness
-  f.right = f:CreateTexture(nil, "ARTWORK"); f.right:SetWidth(2)
+  f.left = f:CreateTexture(nil, "ARTWORK");  f.left:SetWidth(1)
+  f.right = f:CreateTexture(nil, "ARTWORK"); f.right:SetWidth(1)
+  f.tails = {}
+  for i, spec in ipairs(TAILS) do
+    local tail = f:CreateTexture(nil, "BORDER")
+    tail:SetColorTexture(1, 1, 1, 1)
+    tail:SetPoint(spec[2], f, spec[3])
+    if spec[4] == "HORIZONTAL" then tail:SetSize(TAIL, 1) else tail:SetSize(1, TAIL) end
+    f.tails[i] = tail
+  end
 
-  -- Everything else lives on a fixed-size child so grow clips it instead of squashing it.
-  local c = CreateFrame("Frame", nil, f)
+  -- Everything else lives on a fixed-size child so grow clips it instead of squashing it. The clipping frame
+  -- is separate from f, which lets the line ends reach outside it.
+  local clip = CreateFrame("Frame", nil, f)
+  clip:SetAllPoints()
+  if clip.SetClipsChildren then clip:SetClipsChildren(true) end
+  local c = CreateFrame("Frame", nil, clip)
   c:SetSize(W, 100)
   f.c = c
 
   c.brackets = {}
   for i = 1, 4 do
     local b = c:CreateTexture(nil, "OVERLAY", nil, 2)
-    b:SetTexture(MEDIA .. "bracket.tga"); b:SetSize(10, 10)
+    b:SetTexture(MEDIA .. "bracket.tga"); b:SetSize(14, 14)
     c.brackets[i] = b
   end
   c.brackets[1]:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -4)
@@ -228,9 +257,14 @@ function ns.TipUpdate(f, dt)
     Borders(f, p, h)
   end
 
-  -- accent lines (left and right) pulse together
+  -- the left and right lines pulse together; the line ends appear as the border finishes drawing
   local pa = FX("pulse") and (0.55 + 0.45 * (0.5 + 0.5 * sin(t * 2 * pi * P("pulseSpeed") / 1.8))) or 1
   f.left:SetAlpha(pa); f.right:SetAlpha(pa)
+  local ends = Clamp01((p - 0.7) / 0.3)
+  for i, spec in ipairs(TAILS) do
+    local side = spec[1] == "left" or spec[1] == "right"
+    f.tails[i]:SetAlpha(side and ends * pa or ends)
+  end
 
   -- scanlines: tile the 16 x 4 image across the tooltip, drifting downward
   if FX("scan") then
@@ -380,8 +414,9 @@ function ns.TipShow(owner, d, point, restart, preview)
   local ec = K.edge
   f.top:SetColorTexture(ec[1], ec[2], ec[3], 0.9); f.bottom:SetColorTexture(ec[1], ec[2], ec[3], 0.9)
   local ac = K.accent
-  f.left:SetColorTexture(ac[1], ac[2], ac[3], 1)
-  f.right:SetColorTexture(ac[1], ac[2], ac[3], 1)
+  f.left:SetColorTexture(ec[1], ec[2], ec[3], 0.9)
+  f.right:SetColorTexture(ec[1], ec[2], ec[3], 0.9)
+  PaintTails(f, ec)
   local tc, cc = K.text, K.title
 
   f.glow:SetShown(FX("glow")); f.glow:SetVertexColor(ac[1], ac[2], ac[3], P("glowAlpha"))
