@@ -7,4 +7,5 @@ manual-changelog:
 ignore:
   - README.md
   - CLAUDE.md
+  - CURSEFORGE.md
   - tools
