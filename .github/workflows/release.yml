@@ -2,7 +2,7 @@ name: Package and release
 
 # Push a version tag (e.g. `git tag v0.5.1 && git push origin v0.5.1`) to build
 # Grand Compass HUD with the BigWigs packager and attach the zip plus release.json to a
-# GitHub release. CurseBreaker installs and updates from those releases.
+# GitHub release and upload it to CurseForge. CurseBreaker installs and updates from those releases.
 on:
   push:
     tags:
@@ -24,3 +24,5 @@ jobs:
         uses: BigWigsMods/packager@v2
         env:
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+          # Lets the packager upload to CurseForge (project ID comes from the TOC).
+          CF_API_KEY: ${{ secrets.CF_API_TOKEN }}
