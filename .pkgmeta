@@ -1,11 +1,12 @@
 package-as: GrandCompassHUD
 
 manual-changelog:
-  filename: CHANGELOG.txt
-  markup-type: plain
+  filename: RELEASE_NOTES.md
+  markup-type: markdown
 
 ignore:
   - README.md
   - CLAUDE.md
   - CURSEFORGE.md
+  - RELEASE_NOTES.md
   - tools
