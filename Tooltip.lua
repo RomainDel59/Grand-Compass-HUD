@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 
 -- Custom XP tooltip. The settings that control it are in Settings.lua.
 --
@@ -436,11 +437,11 @@ function ns.TipShow(owner, d, point, restart, preview)
   local y = 34
   if hasLevel then
     if d.isMax then
-      c.title:SetText("Level " .. d.level .. " (Max Level)")
+      c.title:SetText(format(L["Level %d (Max Level)"], d.level))
       c.pct:SetText("")
       c.track:Hide(); c.fill:Hide(); c.restedFrame:Hide()
     else
-      c.title:SetText("Level " .. d.level)
+      c.title:SetText(format(L["Level %d"], d.level))
       local pct = d.mx > 0 and d.cur / d.mx or 0
       c.pct:SetText(format("%.1f%%", pct * 100))
       f.hasBar, f.pct = true, Clamp01(pct)
@@ -452,13 +453,13 @@ function ns.TipShow(owner, d, point, restart, preview)
       c.rested:SetColorTexture(K.rest[1], K.rest[2], K.rest[3], 0.85)
       f.fw = nil
       y = 50
-      rows[#rows + 1] = { "XP", format("%s / %s", BreakUpLargeNumbers(d.cur), BreakUpLargeNumbers(d.mx)), K.text[1], K.text[2], K.text[3] }
-      rows[#rows + 1] = { "Remaining", BreakUpLargeNumbers(d.mx - d.cur), K.good[1], K.good[2], K.good[3] }
+      rows[#rows + 1] = { L["XP"], format("%s / %s", BreakUpLargeNumbers(d.cur), BreakUpLargeNumbers(d.mx)), K.text[1], K.text[2], K.text[3] }
+      rows[#rows + 1] = { L["Remaining"], BreakUpLargeNumbers(d.mx - d.cur), K.good[1], K.good[2], K.good[3] }
       if rested then
-        rows[#rows + 1] = { "Rested", format("%s (%.1f%%)", BreakUpLargeNumbers(d.rested), d.rested / d.mx * 100), K.rest[1], K.rest[2], K.rest[3] }
+        rows[#rows + 1] = { L["Rested"], format("%s (%.1f%%)", BreakUpLargeNumbers(d.rested), d.rested / d.mx * 100), K.rest[1], K.rest[2], K.rest[3] }
       else
         -- With no rested XP left, the line shows how fast XP is coming in this session instead.
-        rows[#rows + 1] = { "XP/h", d.perHour and BreakUpLargeNumbers(floor(d.perHour + 0.5)) or "--", K.rest[1], K.rest[2], K.rest[3] }
+        rows[#rows + 1] = { L["XP/h"], d.perHour and BreakUpLargeNumbers(floor(d.perHour + 0.5)) or "--", K.rest[1], K.rest[2], K.rest[3] }
       end
     end
   else
@@ -466,7 +467,7 @@ function ns.TipShow(owner, d, point, restart, preview)
     c.track:Hide(); c.fill:Hide(); c.restedFrame:Hide()
     y = 12
   end
-  if d.drag then rows[#rows + 1] = { "Drag To Move", nil, K.hint[1], K.hint[2], K.hint[3] } end
+  if d.drag then rows[#rows + 1] = { L["Drag To Move"], nil, K.hint[1], K.hint[2], K.hint[3] } end
 
   for i = 1, 4 do
     local r, row = c.rows[i], rows[i]

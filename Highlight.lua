@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 
 -- Highlight: lights up the real gathering node in the world when you reach it, and notices when it is not there.
 --
@@ -261,7 +262,7 @@ local function NotHere()
   f.glow = f:CreateTexture(nil, "BACKGROUND"); f.glow:SetTexture(MEDIA .. "glow.tga"); f.glow:SetBlendMode("ADD")
   f.glow:SetPoint("CENTER", f, "CENTER", 0, 10); f.glow:SetSize(250, 100); f.glow:SetVertexColor(1, 0.3, 0.2, 0.5)
   f.title = f:CreateFontString(nil, "OVERLAY"); f.title:SetFont(STANDARD_TEXT_FONT, 20, "OUTLINE")
-  f.title:SetPoint("CENTER", f, "CENTER", 0, 20); f.title:SetText("Node Not Here"); f.title:SetTextColor(1, 0.35, 0.2, 1)
+  f.title:SetPoint("CENTER", f, "CENTER", 0, 20); f.title:SetText(L["Node Not Here"]); f.title:SetTextColor(1, 0.35, 0.2, 1)
   f.sub = f:CreateFontString(nil, "OVERLAY"); f.sub:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
   f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -6); f.sub:SetTextColor(1, 0.8, 0.6, 1)
   f:SetScript("OnUpdate", function(self)
@@ -288,7 +289,7 @@ end
 -- Plays the "Node Not Here" effect with the node's name.
 function ns.NotHereFX(name)
   local f = NotHere()
-  f.sub:SetText((name and name ~= "") and (name .. " is gone, moving to the next one") or "Moving to the next one")
+  f.sub:SetText((name and name ~= "") and format(L["%s is gone, moving to the next one"], name) or L["Moving to the next one"])
   f.t0 = GetTime()
   f:SetAlpha(1); f:Show()
   pcall(PlaySound, 856)   -- a soft click, not the raid warning
@@ -322,11 +323,11 @@ end)
 
 -- The marker menu calls this when the option changes.
 -- The warning shown when Highlight Node is turned on, and on the setup tour's data page.
-ns.HL_WARN = "Highlight Node uses the game's soft interact targeting, which also puts a nameplate on nearby NPCs you can interact with. Turn it off to stop that; your own game settings are put back."
+ns.HL_WARN = L["Highlight Node uses the game's soft interact targeting, which also puts a nameplate on nearby NPCs you can interact with. Turn it off to stop that; your own game settings are put back."]
 -- Tells the player about the NPC nameplate side effect in chat and on screen.
 function ns.HighlightWarn()
   print("|cffd9bf4dGrand Compass HUD:|r |cffffb347" .. ns.HL_WARN .. "|r")
-  if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage("Grand Compass HUD: Highlight Node also shows nameplates on nearby NPCs.", 1, 0.7, 0.3) end
+  if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage("Grand Compass HUD: " .. L["Highlight Node also shows nameplates on nearby NPCs."], 1, 0.7, 0.3) end
 end
 function ns.HighlightChanged()
   if Enabled() then Apply() else Restore(); Hide() end
