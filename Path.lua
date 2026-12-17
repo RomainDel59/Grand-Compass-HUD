@@ -3,6 +3,7 @@
 -- which way to head, so the pointer aims along the route. The addons are optional. Without one, everything points in a straight line.
 -- Nothing is planned here: no map data, no search, no route code.
 local _, ns = ...
+local L = ns.L
 
 local P = {}
 ns.Path = P
@@ -75,8 +76,8 @@ local function WarnMany()
   for _, p in ipairs(PROVIDERS) do if Enabled(p.addon) then on[#on + 1] = p.label end end
   if #on < 2 then return end
   local use = P.Active()
-  print(format("|cffffd100Grand Compass HUD:|r %s are all switched on. %sUsing %s for the compass. Each of them draws its own line and waypoint, so switch off the ones you do not need.",
-    table.concat(on, ", "), "", use and use.label or "none"))
+  print("|cffffd100Grand Compass HUD:|r " .. format(L["%s are all switched on. Using %s for the compass. Each of them draws its own line and waypoint, so switch off the ones you do not need."],
+    table.concat(on, ", "), use and use.label or L["none"]))
 end
 
 -- World positions -------------------------------------------------------------------------------------------------------------

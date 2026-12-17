@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 local floor = math.floor
 
 -- A theme is a snapshot of the "look": every color and layout/behavior key, except things
@@ -180,6 +181,13 @@ BUILTIN.Synthwave = Theme({ bg = Hex("140a2a"), accent = Hex("ff2e97"), marker =
   xp = Hex("00e5ff") },
   { height = 38, fontSize = 15, span = 200, flipTicks = true, showDegrees = true, markerStyle = "notch", mk_size = 17,
     outlineWidth = 1, outlineColor = { 0.05, 0.02, 0.12, 1 } })
+
+-- The text shown for a theme name: built-in names are translated, names the player saved are shown as saved.
+-- The stored name is never translated, so saved themes and theme codes are unaffected by the client language.
+function ns.ThemeLabel(name)
+  if BUILTIN[name] then return L[name] end
+  return name
+end
 
 -- Daylight is a toggle, not a theme: while it is on, the colors follow the game's clock in half-hour steps and the color
 -- controls are locked. Turning it off puts back the colors the player had. Each keyframe is { hour, bg, accent, text,
@@ -418,19 +426,19 @@ end
 
 -- Reads a theme code and saves it as a new theme. Returns the saved name, or nil and a message.
 function ns.ImportTheme(code)
-  if type(code) ~= "string" then return nil, "Paste a theme code first." end
+  if type(code) ~= "string" then return nil, L["Paste a theme code first."] end
   code = code:gsub("%s", "")
   local body = code:sub(#PREFIX + 1)
   if code:sub(1, #PREFIX) ~= PREFIX then
     -- Codes made before the rename start with the old name and are still read.
     local LEGACY = "CHUD-THEME:1:"
-    if code:sub(1, #LEGACY) ~= LEGACY then return nil, "That is not a Grand Compass HUD theme code." end
+    if code:sub(1, #LEGACY) ~= LEGACY then return nil, L["That is not a Grand Compass HUD theme code."] end
     body = code:sub(#LEGACY + 1)
   end
   local raw = B64Decode(body)
-  if not raw or raw == "" then return nil, "The code is damaged or cut short." end
+  if not raw or raw == "" then return nil, L["The code is damaged or cut short."] end
   local payload = Des(raw, 1, 0)
-  if type(payload) ~= "table" or type(payload.data) ~= "table" then return nil, "The code is damaged or cut short." end
+  if type(payload) ~= "table" or type(payload.data) ~= "table" then return nil, L["The code is damaged or cut short."] end
   local clean, count = {}, 0
   for _, k in ipairs(KEYS) do
     local v, dflt = payload.data[k], ns.defaults[k]
@@ -446,7 +454,7 @@ function ns.ImportTheme(code)
       end
     end
   end
-  if count < 5 then return nil, "That code has no usable theme settings." end
+  if count < 5 then return nil, L["That code has no usable theme settings."] end
   local name = type(payload.name) == "string" and payload.name:gsub("[%c]", ""):gsub("^%s+", ""):gsub("%s+$", "") or ""
   if name == "" then name = "Imported" end
   name = name:sub(1, 24)
